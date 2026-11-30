@@ -112,13 +112,11 @@ void setPreventScreenCapture(QWindow *window, bool prevent)
     if (!window)
         return;
 
-    if (!prevent && !window->property(screenCapturePreventedProperty).toBool())
+    if (prevent == window->property(screenCapturePreventedProperty).toBool())
         return;
 
-    const bool ok =
-        platformNativeInterface()->setPreventScreenCapture(window->winId(), prevent);
-    if (prevent || ok)
-        window->setProperty(screenCapturePreventedProperty, prevent && ok);
+    if (platformNativeInterface()->setPreventScreenCapture(window->winId(), prevent))
+        window->setProperty(screenCapturePreventedProperty, prevent);
 }
 
 } // namespace
