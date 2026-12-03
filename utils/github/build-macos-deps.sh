@@ -81,7 +81,7 @@ qca_openssl_args=()
 if [[ -n "${MACOSX_DEPLOYMENT_TARGET:-}" ]]; then
     openssl_version=3.5.10
     archive="openssl-$openssl_version.tar.gz"
-    curl --fail --location --retry 5 --output "$DOWNLOADS_DIR/$archive" \
+    curl --proto '=https' --proto-redir '=https' --fail --location --retry 5 --output "$DOWNLOADS_DIR/$archive" \
         "https://github.com/openssl/openssl/releases/download/openssl-$openssl_version/$archive"
     (
         cd "$DOWNLOADS_DIR"

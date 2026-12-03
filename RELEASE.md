@@ -37,7 +37,8 @@ Artifacts produced by CI (attached automatically by GitHub Actions):
 - Windows installer (`copyq-VERSION-setup.exe`)
 - Windows portable zip (`copyq-VERSION.zip`)
 - macOS Intel DMG (`CopyQ-VERSION-macos-13.dmg`)
-- macOS Apple Silicon DMG (`CopyQ-VERSION-macos-12-m1.dmg`)
+- macOS 13 Apple Silicon DMG (`CopyQ-VERSION-macos-13-m1.dmg`)
+- macOS 14.4+ Apple Silicon DMG (`CopyQ-VERSION-macos-14.4-arm64.dmg`)
 - Linux AppImage (`CopyQ-VERSION-x86_64.AppImage`)
 
 # Build Flatpak
