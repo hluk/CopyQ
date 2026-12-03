@@ -53,21 +53,36 @@ if [[ -n "$unresolved" ]]; then
 fi
 echo 'OK: All @rpath references resolve within the bundle.'
 
-# Verify minimum macOS deployment target is at most 13.0.
+# Check the executable on legacy packages and every arm64 binary on the 14.4 package.
 echo '--- Checking minimum macOS version ---'
-min_version=$(otool -l "$executable" | awk '/LC_BUILD_VERSION/{found=1} found && /minos/{print $2; exit}')
-if [[ -z "$min_version" ]]; then
-    # Fallback: try LC_VERSION_MIN_MACOSX
-    min_version=$(otool -l "$executable" | awk '/LC_VERSION_MIN_MACOSX/{found=1} found && /version/{print $2; exit}')
-fi
-if [[ -z "$min_version" ]]; then
-    echo 'ERROR: Could not determine minimum macOS version from binary.'
-    exit 1
-fi
-echo "Minimum macOS version: $min_version"
-major=${min_version%%.*}
-if [[ "$major" -gt 13 ]]; then
-    echo "ERROR: Minimum macOS version $min_version exceeds 13.x"
-    exit 1
+check_minimum_macos() {
+    local binary=$1 limit=$2 min_version
+    min_version=$(otool -arch "$(uname -m)" -l "$binary" | awk '
+        /cmd LC_BUILD_VERSION/ { build=1 }
+        build && /minos/ { print $2; build=0 }
+        /cmd LC_VERSION_MIN_MACOSX/ { legacy=1 }
+        legacy && /version/ { print $2; legacy=0 }
+    ')
+    if [[ -z "$min_version" ]] || ! awk -v actual="$min_version" -v limit="$limit" 'BEGIN {
+        split(actual, a, ".")
+        parts = split(limit, b, ".")
+        for (i = 1; i <= parts; ++i) {
+            if (a[i]+0 != b[i]+0) exit (a[i]+0 > b[i]+0)
+        }
+    }'; then
+        echo "ERROR: $binary requires macOS ${min_version:-unknown} (package target $limit)"
+        return 1
+    fi
+}
+
+if [[ -n "${COPYQ_MINIMUM_MACOS:-}" ]]; then
+    codesign --verify --deep --strict "$app_bundle_path"
+    while IFS= read -r -d '' binary; do
+        if [[ $(file -b "$binary") == *Mach-O* ]]; then
+            check_minimum_macos "$binary" "$COPYQ_MINIMUM_MACOS.0"
+        fi
+    done < <(find "$app_bundle_path/Contents" -type f \( -perm -100 -o -name '*.dylib' -o -name '*.so' \) -print0)
+else
+    check_minimum_macos "$executable" 13
 fi
 echo 'OK: Minimum macOS version is acceptable.'

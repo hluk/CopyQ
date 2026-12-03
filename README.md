@@ -74,6 +74,8 @@ choco install copyq
 ### macOS
 
 macOS 13 and above are supported (this mainly depends on the [Qt version](https://doc.qt.io/qt-6/macos.html)).
+On Apple Silicon with macOS 14.4 or later, choose the `macos-14.4-arm64.dmg`
+release asset for the newer Qt Accessibility fix.
 
 [![Homebrew package](https://repology.org/badge/version-for-repo/homebrew_casks/copyq.svg)](https://repology.org/metapackage/copyq)
 
