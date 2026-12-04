@@ -70,6 +70,71 @@ QString sessionName()
     return qApp->property("CopyQ_session_name").toString();
 }
 
+QString toPortalShortcut(const QKeySequence &sequence)
+{
+    if (sequence.isEmpty())
+        return {};
+
+    const auto combination = sequence[0];
+    const auto modifiers = combination.keyboardModifiers();
+    const auto key = combination.key();
+
+    QStringList parts;
+
+    if (modifiers.testFlag(Qt::ControlModifier))
+        parts << "CTRL";
+
+    if (modifiers.testFlag(Qt::AltModifier))
+        parts << "ALT";
+
+    if (modifiers.testFlag(Qt::ShiftModifier))
+        parts << "SHIFT";
+
+    if (modifiers.testFlag(Qt::MetaModifier))
+        parts << "LOGO";
+
+    QString keyName;
+
+    switch (key)
+    {
+        case Qt::Key_Backslash:
+            keyName = QStringLiteral("backslash");
+            break;
+        case Qt::Key_BracketLeft:
+            keyName = QStringLiteral("bracketleft");
+            break;
+        case Qt::Key_BracketRight:
+            keyName = QStringLiteral("bracketright");
+            break;
+        case Qt::Key_BraceLeft:
+            keyName = QStringLiteral("braceleft");
+            break;
+        case Qt::Key_BraceRight:
+            keyName = QStringLiteral("braceright");
+            break;
+        case Qt::Key_Greater:
+            keyName = QStringLiteral("greater");
+            break;
+        case Qt::Key_Less:
+            keyName = QStringLiteral("less");
+            break;
+        case Qt::Key_ParenLeft:
+            keyName = QStringLiteral("parenleft");
+            break;
+        case Qt::Key_ParenRight:
+            keyName = QStringLiteral("parenright");
+            break;
+        default:
+            keyName = QKeySequence(key).toString(
+                QKeySequence::PortableText
+            ).toLower();
+            break;
+    }
+
+    parts << keyName;
+    return parts.join('+');
+}
+
 } // namespace
 
 class GlobalShortcutsPortal : public QObject
@@ -219,24 +284,29 @@ private:
         PortalShortcuts shortcuts;
         m_shortcuts.removeAll(nullptr);
         const QString session = sessionName();
+
         for (const auto &shortcut : m_shortcuts) {
             if (!shortcut->isEnabled())
                 continue;
+
             const QString name = shortcut->name();
             const QString description = m_descriptionPrefix + name;
-            const QString preferredTrigger = shortcut->shortcut()
-                .toString(QKeySequence::PortableText)
-                .toUpper()
-                .replace("SUPER", "LOGO")
-                .replace("META", "LOGO");
-            const QString shortcutId = QStringLiteral("||%2||%3").arg(name, session);
+            const QString preferredTrigger = toPortalShortcut(shortcut->shortcut());
+
+            if (preferredTrigger.isEmpty())
+                continue;
+
+            const QString shortcutId = QStringLiteral("%1||%2||%3").arg(preferredTrigger,
+                                                                        name,
+                                                                        session);
             shortcuts.append({shortcutId, {
                 {QStringLiteral("description"), description},
                 {QStringLiteral("preferred_trigger"), preferredTrigger},
             }});
         }
 
-        std::sort(shortcuts.begin(), shortcuts.end(), [](const auto &a, const auto &b) {
+        std::sort(shortcuts.begin(), shortcuts.end(),
+                  [](const auto &a, const auto &b) {
             return a.first < b.first;
         });
 
@@ -441,13 +511,21 @@ private slots:
         if (session != sessionName())
             return;
 
+        const QString preferredTrigger = shortcutId.section("||", 0, 0);
         const QString shortcutName = shortcutId.section("||", 1, 1);
         for (const auto &shortcut : m_shortcuts) {
-            if (shortcut && shortcut->name() == shortcutName) {
-                qCDebug(qxtCategory) << "Portal global shortcut activated:" << shortcutId;
-                shortcut->activate();
-                return;
-            }
+            if (!shortcut || !shortcut->isEnabled())
+                continue;
+
+            if (toPortalShortcut(shortcut->shortcut()) != preferredTrigger)
+                continue;
+
+            if (shortcut->name() != shortcutName)
+                continue;
+
+            qCDebug(qxtCategory) << "Portal global shortcut activated:" << shortcutId;
+            shortcut->activate();
+            return;
         }
         qCWarning(qxtCategory) << "Portal global shortcut failed to activate:" << shortcutName;
     }

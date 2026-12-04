@@ -15,7 +15,11 @@
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>
-       <widget class="QKeySequenceEdit" name="lineEditShortcut"/>
+    <widget class="QKeySequenceEdit" name="lineEditShortcut">
+     <property name="maximumSequenceLength">
+      <longLong>1</longLong>
+     </property>
+    </widget>
    </item>
    <item>
     <widget class="QDialogButtonBox" name="buttonBox">
