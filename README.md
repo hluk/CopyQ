@@ -58,6 +58,7 @@ On Windows you can use any of the following options to install CopyQ:
 * [Portable zip package](https://github.com/hluk/CopyQ/releases)
 * [Scoop package](https://scoop.sh/) from the [extras bucket](https://github.com/lukesampson/scoop-extras).
 * [Chocolatey package](https://chocolatey.org/packages/copyq)
+* [WinGet package](https://learn.microsoft.com/windows/package-manager/winget/) (`hluk.CopyQ`)
 
 Using Scoop:
 
@@ -69,6 +70,12 @@ Using Chocolatey:
 
 ```
 choco install copyq
+```
+
+Using WinGet:
+
+```
+winget install --id hluk.CopyQ
 ```
 
 ### macOS
