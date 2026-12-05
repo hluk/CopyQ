@@ -25,5 +25,8 @@ protected:
 private:
     void onResetButtonClicked();
 
+    QKeySequence m_layoutResolvedShortcut;
+    bool m_hasLayoutResolvedShortcut = false;
+
     Ui::ShortcutDialog *ui;
 };
