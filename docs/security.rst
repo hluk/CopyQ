@@ -51,10 +51,10 @@ Detection is platform-specific. The clipboard formats that indicate secrets are:
   - ``CanIncludeInClipboardHistory`` set to ``0``
   - ``CanUploadToCloudClipboard`` set to ``0``
 
-  ``Clipboard Viewer Ignore`` is an undocumented, de facto convention used by
-  credential-management tools on Windows and many password managers. The other
-  formats are `documented by Microsoft
-  <https://learn.microsoft.com/en-us/windows/win32/dataxchg/clipboard-formats#cloud-clipboard-and-clipboard-history-formats>`__.
+  The formats are `documented by Microsoft
+  <https://learn.microsoft.com/en-us/windows/win32/dataxchg/clipboard-formats#cloud-clipboard-and-clipboard-history-formats>`__
+  except ``Clipboard Viewer Ignore``, which is a convention used by many apps
+  on Windows.
 
 In all cases, CopyQ adds the ``application/x-copyq-secret`` format (available in
 scripts as :js:data:`mimeSecret`) and hands the data to the
