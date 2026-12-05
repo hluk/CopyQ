@@ -51,6 +51,8 @@ jobs:
             cmake_preset: macOS-14.4-arm64
             qt_version: '6.12.1'
             deployment_target: '14.4'
+            openssl_version: '3.5.10'
+            openssl_sha256: '809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03'
 
     steps:
       - name: Checkout source code
@@ -99,16 +101,18 @@ jobs:
             }}-qtkeychain${{ env.QTKEYCHAIN_VERSION
             }}-${{ runner.arch
             }}-${{ hashFiles('utils/patches/**')
-            }}${{ matrix.deployment_target && format('-qt{0}-macos{1}-{2}', matrix.qt_version, matrix.deployment_target, hashFiles('utils/github/build-macos-deps.sh')) || '' }}
+            }}${{ matrix.openssl_version && format('-qt{0}-macos{1}-openssl{2}-{3}-{4}', matrix.qt_version, matrix.deployment_target, matrix.openssl_version, matrix.openssl_sha256, hashFiles('utils/github/build-macos-deps.sh')) || '' }}
 
       - name: Build dependencies
         env:
           MACOSX_DEPLOYMENT_TARGET: ${{ matrix.deployment_target }}
+          OPENSSL_VERSION: ${{ matrix.openssl_version }}
+          OPENSSL_SHA256: ${{ matrix.openssl_sha256 }}
         if: steps.cache-deps.outputs.cache-hit != 'true'
         run: '${{ github.workspace }}/utils/github/build-macos-deps.sh'
 
       - name: Save dependency cache
-        if: github.event_name == 'push'
+        if: steps.cache-deps.outputs.cache-hit != 'true' && (github.event_name == 'push' || matrix.openssl_version != '')
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ github.workspace }}/deps/install

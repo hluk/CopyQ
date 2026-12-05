@@ -6,6 +6,10 @@ ls -Rl /Volumes
 app_bundle_path=$(echo /Volumes/copyq-*/CopyQ.app)
 executable="$app_bundle_path/Contents/MacOS/CopyQ"
 
+echo '--- Verifying bundle signature ---'
+codesign --verify --deep --strict "$app_bundle_path"
+echo 'OK: Bundle signature is valid.'
+
 # Test the app before deployment.
 "$executable" --help
 "$executable" --version
@@ -53,7 +57,7 @@ if [[ -n "$unresolved" ]]; then
 fi
 echo 'OK: All @rpath references resolve within the bundle.'
 
-# Check the executable on legacy packages and every arm64 binary on the 14.4 package.
+# Framework binaries can be extensionless regular files without an execute bit.
 echo '--- Checking minimum macOS version ---'
 check_minimum_macos() {
     local binary=$1 limit=$2 min_version
@@ -76,12 +80,11 @@ check_minimum_macos() {
 }
 
 if [[ -n "${COPYQ_MINIMUM_MACOS:-}" ]]; then
-    codesign --verify --deep --strict "$app_bundle_path"
     while IFS= read -r -d '' binary; do
         if [[ $(file -b "$binary") == *Mach-O* ]]; then
             check_minimum_macos "$binary" "$COPYQ_MINIMUM_MACOS.0"
         fi
-    done < <(find "$app_bundle_path/Contents" -type f \( -perm -100 -o -name '*.dylib' -o -name '*.so' \) -print0)
+    done < <(find "$app_bundle_path/Contents" -type f -print0)
 else
     check_minimum_macos "$executable" 13
 fi
