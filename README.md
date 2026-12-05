@@ -133,7 +133,13 @@ flatpak run com.github.hluk.copyq
 
 ## Using the App
 
-To start CopyQ, double-click the program icon or run `copyq` (on Windows, run `CopyQ.exe`, or launch it from the Start menu; no desktop icon is created by default).
+To start CopyQ, launch it from the application menu (Start menu on Windows) or
+run `copyq`.
+
+On Windows, CopyQ is not added to `PATH`, so from a terminal use the full path
+to the executable, for example `& 'C:\Program Files\CopyQ\copyq.exe'` in
+PowerShell. With the AppImage, run the downloaded `CopyQ-*.AppImage` file
+instead of `copyq`.
 
 The list with the clipboard history is accessible by clicking on the system tray icon
 or by running `copyq toggle`.
