@@ -14,7 +14,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  QT_VERSION: '6.11.3'
   KF_VERSION: '6.29'
   KF_PATCH: '0'
   KF_BRANCH: stable
@@ -38,11 +37,22 @@ jobs:
             buildname: macOS 13
             bundle_suffix: '-macos-13'
             cmake_preset: macOS-13
+            qt_version: '6.11.3'
 
           - os: macos-14
             buildname: macOS 13 M1
             bundle_suffix: '-macos-13-m1'
             cmake_preset: macOS-13-m1
+            qt_version: '6.11.3'
+
+          - os: macos-15
+            buildname: macOS 14.4 Apple Silicon
+            bundle_suffix: '-macos-14.4-arm64'
+            cmake_preset: macOS-14.4-arm64
+            qt_version: '6.12.1'
+            deployment_target: '14.4'
+            openssl_version: '3.5.10'
+            openssl_sha256: '809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03'
 
     steps:
       - name: Checkout source code
@@ -68,7 +78,7 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
         with:
-          version: ${{ env.QT_VERSION }}
+          version: ${{ matrix.qt_version }}
           modules: qtimageformats qt5compat
           cache: true
           set-env: true
@@ -90,23 +100,23 @@ jobs:
             }}-qca${{ env.QCA_VERSION
             }}-qtkeychain${{ env.QTKEYCHAIN_VERSION
             }}-${{ runner.arch
-            }}-${{ hashFiles('utils/patches/**') }}
+            }}-${{ hashFiles('utils/patches/**')
+            }}${{ matrix.openssl_version && format('-qt{0}-macos{1}-openssl{2}-{3}-{4}', matrix.qt_version, matrix.deployment_target, matrix.openssl_version, matrix.openssl_sha256, hashFiles('utils/github/build-macos-deps.sh')) || '' }}
 
       - name: Build dependencies
+        env:
+          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.deployment_target }}
+          OPENSSL_VERSION: ${{ matrix.openssl_version }}
+          OPENSSL_SHA256: ${{ matrix.openssl_sha256 }}
         if: steps.cache-deps.outputs.cache-hit != 'true'
         run: '${{ github.workspace }}/utils/github/build-macos-deps.sh'
 
       - name: Save dependency cache
-        if: github.event_name == 'push'
+        if: steps.cache-deps.outputs.cache-hit != 'true' && (github.event_name == 'push' || matrix.openssl_version != '')
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ github.workspace }}/deps/install
-          key: >-
-            macos-deps-kf${{ env.KF_VERSION }}.${{ env.KF_PATCH
-            }}-qca${{ env.QCA_VERSION
-            }}-qtkeychain${{ env.QTKEYCHAIN_VERSION
-            }}-${{ runner.arch
-            }}-${{ hashFiles('utils/patches/**') }}
+          key: ${{ steps.cache-deps.outputs.cache-primary-key }}
 
       - name: Download miniaudio
         uses: $/.github/actions/download-miniaudio
@@ -141,6 +151,8 @@ jobs:
           archive: false
 
       - name: Test
+        env:
+          COPYQ_MINIMUM_MACOS: ${{ matrix.deployment_target }}
         working-directory: '${{github.workspace}}/build/copyq/${{ matrix.cmake_preset }}'
         run: '${{github.workspace}}/utils/github/test-macos.sh'
 
