@@ -3,6 +3,7 @@
 #include "itemtests.h"
 
 #include <QAbstractItemView>
+#include <QAction>
 #include <QCheckBox>
 #include <QDrag>
 #include <QItemSelectionModel>
@@ -14,6 +15,7 @@
 #include <QScrollBar>
 #include <QTest>
 #include <QTimer>
+#include <QToolBar>
 
 namespace {
 
@@ -517,6 +519,24 @@ QVariant ItemTestsLoader::scriptCallback(const QVariantList &arguments)
             }
         }
         return {};
+    }
+
+    if (cmd == "toolBarHasAction") {
+        const QString text = arguments.value(1).toString();
+        for (auto window : QApplication::topLevelWidgets()) {
+            if (window->objectName() != QLatin1String("MainWindow"))
+                continue;
+
+            const auto toolBar = window->findChild<QToolBar*>(QStringLiteral("toolBar"));
+            if (!toolBar)
+                return false;
+
+            for (const auto action : toolBar->actions()) {
+                if (action->text().section('\n', 0, 0) == text)
+                    return true;
+            }
+        }
+        return false;
     }
 
     return QStringLiteral("Unexpected command: %1").arg(cmd);
