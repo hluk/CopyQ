@@ -53,13 +53,17 @@ On **Fedora**, install "copyq" package:
 
     sudo dnf install copyq
 
-On other Linux distributions, you can download the **AppImage** from the
-`Releases page <https://github.com/hluk/CopyQ/releases>`__:
+On other Linux distributions, download the **AppImage** from the
+`Releases page <https://github.com/hluk/CopyQ/releases>`__, then make it
+executable and run it:
 
 .. code-block:: bash
 
     chmod +x CopyQ-*.AppImage
     ./CopyQ-*.AppImage
+
+The AppImage does not add ``copyq`` to ``PATH``; run the downloaded file
+instead.
 
 Alternatively, you can use `Flatpak <https://flatpak.org/>`__ to install
 `CopyQ from Flathub <https://flathub.org/apps/com.github.hluk.copyq>`__.

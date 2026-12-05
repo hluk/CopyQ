@@ -114,12 +114,15 @@ Install `copyq` package.
 ### Other Linux Distributions
 
 Download the latest **AppImage** from
-[GitHub Releases](https://github.com/hluk/CopyQ/releases):
+[GitHub Releases](https://github.com/hluk/CopyQ/releases), then make it executable
+and run it:
 
 ```bash
 chmod +x CopyQ-*.AppImage
 ./CopyQ-*.AppImage
 ```
+
+The AppImage does not add `copyq` to `PATH`; run the downloaded file instead.
 
 Alternatively, install [Flatpak](https://flatpak.org/) and `com.github.hluk.copyq` from
 [Flathub](https://flathub.org/apps/com.github.hluk.copyq).
