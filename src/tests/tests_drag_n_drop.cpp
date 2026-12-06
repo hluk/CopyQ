@@ -19,6 +19,39 @@
 
 #define TAB(TEXT) "tab_tree_item|text=" TEXT
 
+void CoreTests::tabTreeMaximumWidth()
+{
+    RUN("config" << "tab_tree" << "true", "true\n");
+    RUN("config" << "show_tab_item_count" << "true", "true\n");
+    RUN("config" << "tab_tree_max_width" << "120", "120\n");
+    RUN("config" << "tab_tree_max_width", "120\n");
+
+    const auto tabName = QStringLiteral(
+        "tab-with-a-very-long-name-that-would-otherwise-make-the-tab-tree-much-wider");
+    RUN(QStringLiteral("config('tabs', ['%1'])").arg(tabName), tabName + "\n");
+    RUN("tab" << tabName << "add" << "SYNTHETIC_ITEM_1" << "SYNTHETIC_ITEM_2", "");
+    WAIT_ON_OUTPUT("print(callPlugin('itemtests', 'widgetWidth', 'tab_tree') <= 120)", "true");
+
+    const auto counterVisibleCommand = QStringLiteral(
+        "print(callPlugin('itemtests', 'widgetFullyVisible', 'tab_item_counter', 'text', '2'))");
+    WAIT_ON_OUTPUT(counterVisibleCommand, "true");
+
+    const auto elidedTextExpression = QStringLiteral(
+        "callPlugin('itemtests', 'widgetPropertyContains', 'tab_tree_item',"
+        " 'text', String.fromCharCode(0x2026))");
+    const auto toolTipExpression = QStringLiteral(
+        "callPlugin('itemtests', 'widgetPropertyContains', 'tab_tree_item',"
+        " 'toolTip', '%1')").arg(tabName);
+    WAIT_ON_OUTPUT(QStringLiteral("print(%1)").arg(elidedTextExpression), "true");
+    WAIT_ON_OUTPUT(QStringLiteral("print(%1)").arg(toolTipExpression), "true");
+
+    RUN("config" << "tab_tree_max_width" << "0", "0\n");
+    RUN("config" << "tab_tree_max_width", "0\n");
+    WAIT_ON_OUTPUT("print(callPlugin('itemtests', 'widgetWidth', 'tab_tree') > 120)", "true");
+    WAIT_ON_OUTPUT(QStringLiteral("print(!%1)").arg(elidedTextExpression), "true");
+    WAIT_ON_OUTPUT(QStringLiteral("print(!%1)").arg(toolTipExpression), "true");
+}
+
 void CoreTests::dragNDropItemOrder()
 {
     SKIP_ON_ENV("COPYQ_TESTS_SKIP_DRAG_AND_DROP");

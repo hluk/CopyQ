@@ -252,6 +252,15 @@ struct tab_tree : Config<bool> {
     static QString name() { return QStringLiteral("tab_tree"); }
 };
 
+struct tab_tree_max_width : Config<int> {
+    static QString name() { return QStringLiteral("tab_tree_max_width"); }
+    static Value defaultValue() { return 0; }
+    static Value value(Value v) { return qMax(0, v); }
+    static const char *description() {
+        return "Maximum width of the tab tree panel in pixels (0 means unlimited)";
+    }
+};
+
 struct show_tab_item_count : Config<bool> {
     static QString name() { return QStringLiteral("show_tab_item_count"); }
 };

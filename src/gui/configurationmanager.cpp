@@ -296,6 +296,7 @@ void ConfigurationManager::initOptions()
     bind<Config::disable_tray>(m_tabTray->checkBoxDisableTray);
     bind<Config::hide_main_window>(m_tabLayout->checkBoxHideWindow);
     bind<Config::tab_tree>(m_tabLayout->checkBoxTabTree);
+    bind<Config::tab_tree_max_width>(m_tabLayout->spinBoxTabTreeMaxWidth);
     bind<Config::show_tab_item_count>(m_tabLayout->checkBoxShowTabItemCount);
     bind<Config::text_wrap>(m_tabGeneral->checkBoxTextWrap);
 

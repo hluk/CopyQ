@@ -235,6 +235,51 @@ Note: This is not supported on all systems.</string>
               </property>
              </widget>
             </item>
+            <item row="5" column="0">
+             <widget class="QLabel" name="label_31">
+              <property name="text">
+               <string>Tab tree ma&amp;ximum width:</string>
+              </property>
+              <property name="buddy">
+               <cstring>spinBoxTabTreeMaxWidth</cstring>
+              </property>
+             </widget>
+            </item>
+            <item row="5" column="1">
+             <layout class="QHBoxLayout" name="horizontalLayoutTabTreeMaxWidth">
+              <item>
+               <widget class="QSpinBox" name="spinBoxTabTreeMaxWidth">
+                <property name="toolTip">
+                 <string>Maximum width of the tab tree panel in pixels.
+
+Set to 0 for unlimited width.</string>
+                </property>
+                <property name="specialValueText">
+                 <string>Unlimited</string>
+                </property>
+                <property name="suffix">
+                 <string notr="true"> px</string>
+                </property>
+                <property name="maximum">
+                 <number>999999</number>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <spacer name="horizontalSpacerTabTreeMaxWidth">
+                <property name="orientation">
+                 <enum>Qt::Horizontal</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>40</width>
+                  <height>20</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
+             </layout>
+            </item>
            </layout>
           </widget>
          </item>

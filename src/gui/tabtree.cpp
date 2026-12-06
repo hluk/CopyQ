@@ -2,6 +2,7 @@
 
 #include "tabtree.h"
 
+#include "common/appconfig.h"
 #include "common/common.h"
 #include "common/display.h"
 #include "common/timer.h"
@@ -15,6 +16,7 @@
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QScrollBar>
+#include <QStyle>
 #include <QHBoxLayout>
 #include <QTreeWidgetItemIterator>
 
@@ -33,6 +35,11 @@ void updateItemSize(QTreeWidgetItem *item)
 
     if (w) {
         size = w->minimumSizeHint();
+
+        const AppConfig appConfig;
+        const QVariant fullSizeHint = w->property("_copyqFullSizeHint");
+        if (appConfig.option<Config::tab_tree_max_width>() > 0 && fullSizeHint.isValid())
+            size = fullSizeHint.toSize();
 
         if (!item->icon(0).isNull()) {
             const QSize iconSize = item->treeWidget()->iconSize();
@@ -158,13 +165,52 @@ public:
     {
         const QString text = item->data(0, DataText).toString();
         const QString itemCount = item->data(0, DataItemCount).toString();
-        setText(text);
         setItemCountLabel(itemCount);
+        setText(text);
     }
 
     void setText(const QString &text)
     {
+        m_text = text;
         m_label->setText(text);
+        setProperty( "_copyqFullSizeHint", QWidget::minimumSizeHint() );
+        updateText();
+    }
+
+    void updateText()
+    {
+        QString text = m_text;
+        QString toolTip;
+
+        const AppConfig appConfig;
+        if (appConfig.option<Config::tab_tree_max_width>() > 0) {
+            const QPoint labelPosition = m_label->mapToGlobal(QPoint(0, 0))
+                - m_treeWidget->viewport()->mapToGlobal(QPoint(0, 0));
+            int width = m_treeWidget->viewport()->width() - labelPosition.x();
+            const QMargins margins = m_label->contentsMargins();
+            width -= margins.left() + margins.right();
+            if (m_labelItemCount) {
+                const int spacing = m_layout->spacing() >= 0
+                    ? m_layout->spacing()
+                    : style()->pixelMetric(QStyle::PM_LayoutHorizontalSpacing);
+                width -= m_labelItemCount->sizeHint().width() + spacing;
+            }
+
+            if (width > 0) {
+                const QString elidedText = m_label->fontMetrics().elidedText(
+                    m_text, Qt::ElideMiddle, width);
+                if (elidedText != m_text) {
+                    text = elidedText;
+                    toolTip = m_text;
+                }
+            }
+        }
+
+        if (m_label->text() != text)
+            m_label->setText(text);
+
+        setToolTip(toolTip);
+        m_label->setToolTip(toolTip);
     }
 
     void setItemCountLabel(const QString &itemCount)
@@ -185,8 +231,11 @@ public:
     }
 
 protected:
-    bool eventFilter(QObject *, QEvent *event) override
+    bool eventFilter(QObject *object, QEvent *event) override
     {
+        if (object == m_label && event->type() == QEvent::Resize)
+            updateText();
+
         if ( event->type() == QEvent::Shortcut ) {
             for ( QTreeWidgetItemIterator it(m_treeWidget->topLevelItem(0)); *it; ++it ) {
                 auto item = *it;
@@ -205,11 +254,20 @@ private:
     QLabel *m_label;
     QLabel *m_labelItemCount;
     QHBoxLayout *m_layout;
+    QString m_text;
 };
 
 ItemLabel *itemLabel(QTreeWidgetItem *item)
 {
     return static_cast<ItemLabel*>( item->treeWidget()->itemWidget(item, 0) );
+}
+
+void updateItemLabels(QTreeWidget *tree)
+{
+    for (QTreeWidgetItemIterator it(tree); *it; ++it) {
+        if (auto label = itemLabel(*it))
+            label->updateText();
+    }
 }
 
 void labelItem(QTreeWidgetItem *item)
@@ -727,9 +785,24 @@ void TabTree::doUpdateSize()
         w += verticalScrollBar()->width();
 
     resizeColumnToContents(0);
-    w += sizeHintForColumn(0);
+    const int columnWidth = sizeHintForColumn(0);
+    w += columnWidth;
+
+    const AppConfig appConfig;
+    const int maxWidth = appConfig.option<Config::tab_tree_max_width>();
+    const bool widthCapped = maxWidth > 0 && w > maxWidth;
+    if (widthCapped) {
+        const int marginsAndScrollBarWidth = w - columnWidth;
+        setColumnWidth( 0, qMax(0, maxWidth - marginsAndScrollBarWidth) );
+        w = maxWidth;
+    }
 
     setFixedWidth(w);
+
+    if (widthCapped) {
+        doItemsLayout();
+        updateItemLabels(this);
+    }
 }
 
 void TabTree::requestTabMenu(QPoint itemPosition, QPoint menuPosition)
