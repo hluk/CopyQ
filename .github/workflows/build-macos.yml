@@ -39,11 +39,14 @@ jobs:
             cmake_preset: macOS-13
             qt_version: '6.11.3'
 
-          - os: macos-14
+          - os: macos-15
             buildname: macOS 13 M1
             bundle_suffix: '-macos-13-m1'
             cmake_preset: macOS-13-m1
             qt_version: '6.11.3'
+            deployment_target: '13.0'
+            openssl_version: '3.5.10'
+            openssl_sha256: '809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03'
 
           - os: macos-15
             buildname: macOS 14.4 Apple Silicon
