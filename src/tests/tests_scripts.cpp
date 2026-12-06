@@ -483,30 +483,39 @@ void CoreTests::commandDialogFitsContents()
 
 void CoreTests::commandDialogRestoreGeometry()
 {
-    auto expectedSize = QByteArray::number(pointsToPixels(360)) + 'x'
-        + QByteArray::number(pointsToPixels(180));
+    struct Fixture {
+        const QByteArray script;
+        const QByteArray expectedSize;
+    };
+    const auto fixtures = {
+        Fixture{
+            "dialog('.title', 'saved size', '.width', 380, '.height', 300, 'text', 'DEFAULT')",
+            QByteArray::number(pointsToPixels(380)) + 'x' + QByteArray::number(pointsToPixels(300))
+        },
+        Fixture{
+            "dialog('.title', 'saved size', 'text', 'DEFAULT')",
+            "420x240"
+        },
+    };
+
     const auto sizeScript =
         "var g = callPlugin('itemtests', 'dialogGeometry', 'dialog_saved size');"
         "print(g.width + 'x' + g.height);";
 
-    for (const auto script : {
-             "dialog('.title', 'saved size', '.width', 360, '.height', 180, 'text', 'DEFAULT')",
-             "dialog('.title', 'saved size', 'text', 'DEFAULT')"}) {
+    for (const auto &fixture : fixtures) {
         KEYS(clipboardBrowserId);
         RUN_MULTIPLE(
-            [&]{ RUN(script, "DEFAULT\n"); },
+            [&]{ RUN(fixture.script, "DEFAULT\n"); },
             [&]{
                 KEYS("focus::QLineEdit<dialog_saved size:QDialog");
-                const auto errors = m_test->runClient(Args() << sizeScript, expectedSize);
+                RUN(sizeScript, fixture.expectedSize);
                 // Let the geometry guard unlock before simulating a user resize.
                 RUN("sleep(350)", "");
                 RUN("callPlugin('itemtests', 'resizeDialog', 'dialog_saved size', 420, 240)", "");
                 RUN("sleep(350)", "");
                 KEYS("focus::QLineEdit<dialog_saved size:QDialog" << "ENTER");
-                TEST(errors);
             }
         );
-        expectedSize = "420x240";
     }
 }
 
