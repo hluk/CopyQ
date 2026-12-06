@@ -5,6 +5,7 @@
 
 #include "common/appconfig.h"
 #include "common/log.h"
+#include "common/sleeptimer.h"
 #include "platform/platformcommon.h"
 
 #include <AppKit/NSGraphics.h>
@@ -89,6 +90,36 @@ namespace {
             return static_cast<T*>(from);
         }
         return nil;
+    }
+
+    bool isModifierPressed()
+    {
+        const CGEventFlags flags = CGEventSourceFlagsState(kCGEventSourceStateHIDSystemState);
+        return flags & (
+            kCGEventFlagMaskCommand
+            | kCGEventFlagMaskControl
+            | kCGEventFlagMaskAlternate
+            | kCGEventFlagMaskShift);
+    }
+
+    /**
+     * Waits for user to release keyboard modifiers (for example, the ones
+     * from a global shortcut which triggered the paste command), otherwise
+     * the target application could receive a different shortcut than the
+     * simulated Command+V and silently ignore it.
+     */
+    bool waitForModifiersReleased(const AppConfig &config)
+    {
+        const int maxWaitForModsReleaseMs = config.option<Config::window_wait_for_modifier_released_ms>();
+        if (maxWaitForModsReleaseMs >= 0) {
+            SleepTimer t(maxWaitForModsReleaseMs);
+            while (t.sleep()) {
+                if (!isModifierPressed())
+                    return true;
+            }
+        }
+
+        return !isModifierPressed();
     }
 
     void sendShortcut(int modifier, int key) {
@@ -322,10 +353,20 @@ bool MacPlatformWindow::pasteFromClipboard()
         raise();
         waitMs(config.option<Config::window_wait_after_raised_ms>());
 
+        if (!waitForModifiersReleased(config)) {
+            log("Failed to paste while keyboard modifiers are pressed", LogWarning);
+            return false;
+        }
+
         // Paste after after a delay, try 5 times
         const int keyPressTimeMs = config.option<Config::window_key_press_time_ms>();
         delayedSendShortcut(kVK_Command, keyCodeV, keyPressTimeMs, 5, m_window);
     } else {
+        if (!waitForModifiersReleased(config)) {
+            log("Failed to paste while keyboard modifiers are pressed", LogWarning);
+            return false;
+        }
+
         sendShortcut(kVK_Command, keyCodeV);
     }
 
@@ -345,6 +386,11 @@ bool MacPlatformWindow::copyToClipboard()
     waitMs(config.option<Config::window_wait_before_raise_ms>());
     raise();
     waitMs(config.option<Config::window_wait_after_raised_ms>());
+
+    if (!waitForModifiersReleased(config)) {
+        log("Failed to copy while keyboard modifiers are pressed", LogWarning);
+        return false;
+    }
 
     // Copy after after a delay, try 5 times
     const int keyPressTimeMs = config.option<Config::window_key_press_time_ms>();
