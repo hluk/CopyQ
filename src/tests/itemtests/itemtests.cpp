@@ -530,6 +530,21 @@ QVariant ItemTestsLoader::scriptCallback(const QVariantList &arguments)
         return -1;
     }
 
+    if (cmd == "widgetPropertyContains") {
+        const QString objectName = arguments.value(1).toString();
+        const QByteArray propertyName = arguments.value(2).toString().toUtf8();
+        const QString value = arguments.value(3).toString();
+        for (auto window : QApplication::topLevelWidgets()) {
+            for (auto widget : window->findChildren<QWidget*>()) {
+                if (widget->isVisible() && widget->objectName() == objectName
+                    && widget->property(propertyName).toString().contains(value)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     return QStringLiteral("Unexpected command: %1").arg(cmd);
 }
 

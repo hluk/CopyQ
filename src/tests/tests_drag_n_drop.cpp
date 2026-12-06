@@ -30,9 +30,19 @@ void CoreTests::tabTreeMaximumWidth()
     RUN(QStringLiteral("config('tabs', ['%1'])").arg(tabName), tabName + "\n");
     WAIT_ON_OUTPUT("print(callPlugin('itemtests', 'widgetWidth', 'tab_tree') <= 120)", "true");
 
+    const auto elidedTextExpression = QStringLiteral(
+        "callPlugin('itemtests', 'widgetPropertyContains', 'tab_tree_item',"
+        " 'text', String.fromCharCode(0x2026))");
+    const auto toolTipCommand = QStringLiteral(
+        "print(callPlugin('itemtests', 'widgetPropertyContains', 'tab_tree_item',"
+        " 'toolTip', '%1'))").arg(tabName);
+    WAIT_ON_OUTPUT(QStringLiteral("print(%1)").arg(elidedTextExpression), "true");
+    WAIT_ON_OUTPUT(toolTipCommand, "true");
+
     RUN("config" << "tab_tree_max_width" << "0", "0\n");
     RUN("config" << "tab_tree_max_width", "0\n");
     WAIT_ON_OUTPUT("print(callPlugin('itemtests', 'widgetWidth', 'tab_tree') > 120)", "true");
+    WAIT_ON_OUTPUT(QStringLiteral("print(!%1)").arg(elidedTextExpression), "true");
 }
 
 void CoreTests::dragNDropItemOrder()
