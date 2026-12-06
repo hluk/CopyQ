@@ -519,6 +519,17 @@ QVariant ItemTestsLoader::scriptCallback(const QVariantList &arguments)
         return {};
     }
 
+    if (cmd == "widgetWidth") {
+        const QString objectName = arguments.value(1).toString();
+        for (auto window : QApplication::topLevelWidgets()) {
+            for (auto widget : window->findChildren<QWidget*>()) {
+                if (widget->isVisible() && widget->objectName() == objectName)
+                    return widget->width();
+            }
+        }
+        return -1;
+    }
+
     return QStringLiteral("Unexpected command: %1").arg(cmd);
 }
 

@@ -19,6 +19,22 @@
 
 #define TAB(TEXT) "tab_tree_item|text=" TEXT
 
+void CoreTests::tabTreeMaximumWidth()
+{
+    RUN("config" << "tab_tree" << "true", "true\n");
+    RUN("config" << "tab_tree_max_width" << "120", "120\n");
+    RUN("config" << "tab_tree_max_width", "120\n");
+
+    const auto tabName = QStringLiteral(
+        "tab-with-a-very-long-name-that-would-otherwise-make-the-tab-tree-much-wider");
+    RUN(QStringLiteral("config('tabs', ['%1'])").arg(tabName), tabName + "\n");
+    WAIT_ON_OUTPUT("print(callPlugin('itemtests', 'widgetWidth', 'tab_tree') <= 120)", "true");
+
+    RUN("config" << "tab_tree_max_width" << "0", "0\n");
+    RUN("config" << "tab_tree_max_width", "0\n");
+    WAIT_ON_OUTPUT("print(callPlugin('itemtests', 'widgetWidth', 'tab_tree') > 120)", "true");
+}
+
 void CoreTests::dragNDropItemOrder()
 {
     SKIP_ON_ENV("COPYQ_TESTS_SKIP_DRAG_AND_DROP");
