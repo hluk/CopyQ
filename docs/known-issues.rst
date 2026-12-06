@@ -89,8 +89,14 @@ On Linux, some features do not work under Wayland
 When running CopyQ under a **Wayland** compositor, some features may not work
 depending on the desktop environment and the protocols it supports.
 
-**Global shortcuts** work natively if the desktop environment provides
-Portal support (``xdg-desktop-portal``).
+**Global shortcuts** are registered through the GlobalShortcuts portal when
+CopyQ runs as a native Wayland client, and also when it runs under XWayland
+on a GNOME Wayland session (``QT_QPA_PLATFORM=xcb``). Mutter, since GNOME 49,
+does not deliver an X11 key grab while another window is focused, so the
+portal is what makes "show/hide main window" work from other applications.
+The desktop must provide the portal (GNOME and KDE do). Set
+``COPYQ_USE_PORTAL=0`` to force X11 grabs, or ``COPYQ_USE_PORTAL=1`` to force
+the portal on an X11 session.
 
 **Clipboard monitoring** works natively if the compositor supports the required
 Wayland protocol. This works on KDE Plasma, Sway, Hyprland and other
