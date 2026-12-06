@@ -3,6 +3,7 @@
 #include "itemtests.h"
 
 #include <QAbstractItemView>
+#include <QAbstractScrollArea>
 #include <QCheckBox>
 #include <QDrag>
 #include <QItemSelectionModel>
@@ -540,6 +541,38 @@ QVariant ItemTestsLoader::scriptCallback(const QVariantList &arguments)
                     && widget->property(propertyName).toString().contains(value)) {
                     return true;
                 }
+            }
+        }
+        return false;
+    }
+
+    if (cmd == "widgetFullyVisible") {
+        const QString objectName = arguments.value(1).toString();
+        const QByteArray propertyName = arguments.value(2).toString().toUtf8();
+        const QString value = arguments.value(3).toString();
+        for (auto window : QApplication::topLevelWidgets()) {
+            for (auto widget : window->findChildren<QWidget*>()) {
+                if (!widget->isVisible() || widget->objectName() != objectName
+                    || !widget->property(propertyName).toString().contains(value)) {
+                    continue;
+                }
+
+                if (widget->width() < widget->sizeHint().width())
+                    return false;
+
+                QWidget *viewport = nullptr;
+                for (auto parent = widget->parentWidget(); parent; parent = parent->parentWidget()) {
+                    if (auto scrollArea = qobject_cast<QAbstractScrollArea*>(parent)) {
+                        viewport = scrollArea->viewport();
+                        break;
+                    }
+                }
+                if (!viewport)
+                    return false;
+
+                const QRect widgetRect(widget->mapToGlobal(QPoint(0, 0)), widget->size());
+                const QRect viewportRect(viewport->mapToGlobal(QPoint(0, 0)), viewport->size());
+                return viewportRect.contains(widgetRect);
             }
         }
         return false;
