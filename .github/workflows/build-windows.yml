@@ -289,9 +289,11 @@ jobs:
             [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
             [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
             [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+            [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int dwProcessId);
             [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint uiAction, uint uiParam, UIntPtr pvParam, uint fWinIni);
             [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint uiAction, uint uiParam, out uint pvParam, uint fWinIni);
             const uint WM_CLOSE = 0x0010;
+            const int ASFW_ANY = -1;
             const uint SPI_GETFOREGROUNDLOCKTIMEOUT = 0x2000;
             const uint SPI_SETFOREGROUNDLOCKTIMEOUT = 0x2001;
             const uint SPIF_UPDATEINIFILE = 0x01;
@@ -302,6 +304,7 @@ jobs:
             // SetForegroundWindow() is ignored until the foreground lock
             // time-out expires. Make it expire immediately.
             public static void UnlockForeground() {
+              AllowSetForegroundWindow(ASFW_ANY);
               SystemParametersInfo(SPI_SETFOREGROUNDLOCKTIMEOUT, 0, UIntPtr.Zero, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
               uint timeout;
               SystemParametersInfo(SPI_GETFOREGROUNDLOCKTIMEOUT, 0, out timeout, 0);
@@ -349,6 +352,57 @@ jobs:
             }
           }
           [ArmDesktop]::UnlockForeground()
+          $watchdogScript = Join-Path $env:RUNNER_TEMP 'arm-desktop-watchdog.ps1'
+          Set-Content -Path $watchdogScript -Value @'
+          $ErrorActionPreference = 'SilentlyContinue'
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Text;
+          using System.Runtime.InteropServices;
+          public static class ArmWatchdog {
+            [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+            [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+            [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int dwProcessId);
+            public const uint WM_CLOSE = 0x0010;
+            public const int ASFW_ANY = -1;
+            public static string GetClass(IntPtr h) {
+              var sb = new StringBuilder(256);
+              GetClassName(h, sb, sb.Capacity);
+              return sb.ToString();
+            }
+            public static string GetTitle(IntPtr h) {
+              var sb = new StringBuilder(512);
+              GetWindowText(h, sb, sb.Capacity);
+              return sb.ToString();
+            }
+          }
+          "@
+          $shellHosts = @('WWAHost', 'SearchHost', 'SearchApp', 'StartMenuExperienceHost')
+          while ($true) {
+            $fg = [ArmWatchdog]::GetForegroundWindow()
+            if ($fg -ne [IntPtr]::Zero) {
+              $cls = [ArmWatchdog]::GetClass($fg)
+              $title = [ArmWatchdog]::GetTitle($fg)
+              $fgPid = [uint32]0
+              [ArmWatchdog]::GetWindowThreadProcessId($fg, [ref]$fgPid) | Out-Null
+              $proc = if ($fgPid -ne 0) { (Get-Process -Id $fgPid).ProcessName } else { '' }
+              if ($cls -eq 'Windows.UI.Core.CoreWindow' -or $title.IndexOf('privacy settings', [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                [ArmWatchdog]::SendMessage($fg, [ArmWatchdog]::WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+              }
+              if ($shellHosts -contains $proc) {
+                Stop-Process -Id $fgPid -Force
+              }
+            }
+            [ArmWatchdog]::AllowSetForegroundWindow([ArmWatchdog]::ASFW_ANY) | Out-Null
+            Start-Sleep -Seconds 2
+          }
+          '@
+          $watchdog = Start-Process -FilePath pwsh -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $watchdogScript) -WindowStyle Hidden -PassThru
+          Set-Content -Path (Join-Path $env:RUNNER_TEMP 'arm-desktop-watchdog.pid') -Value $watchdog.Id
+          Write-Host "Started ARM desktop watchdog pid=$($watchdog.Id)"
           Start-Sleep -Seconds 2
           [ArmDesktop]::LogForeground()
           $global:LASTEXITCODE = 0
@@ -371,3 +425,15 @@ jobs:
           QT_FORCE_STDERR_LOGGING: 1
           COPYQ_LOG_LEVEL: DEBUG
           COPYQ_TESTS_RERUN_FAILED: 1
+
+      - name: Stop Windows ARM desktop watchdog
+        if: always() && matrix.vcvars_arch == 'arm64'
+        shell: pwsh
+        run: |
+          $pidFile = Join-Path $env:RUNNER_TEMP 'arm-desktop-watchdog.pid'
+          if (Test-Path $pidFile) {
+            $watchdogPid = Get-Content $pidFile -ErrorAction SilentlyContinue
+            if ($watchdogPid) {
+              Stop-Process -Id $watchdogPid -Force -ErrorAction SilentlyContinue
+            }
+          }
