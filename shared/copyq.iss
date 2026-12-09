@@ -15,6 +15,14 @@
 #define AppVersionNumeric AppVersion
 #endif
 
+; CI passes /DAllowedArch=arm64 and /DSetupSuffix=-arm64 for the ARM64 installer.
+#ifndef AllowedArch
+#define AllowedArch "x64"
+#endif
+#ifndef SetupSuffix
+#define SetupSuffix ""
+#endif
+
 [Setup]
 AppId={{9DF1F443-EA0B-4C75-A4D3-767A7783228E}
 AppName={#MyAppName}
@@ -41,14 +49,14 @@ UsePreviousLanguage=no
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 
-ArchitecturesAllowed=x64
-ArchitecturesInstallIn64BitMode=x64
+ArchitecturesAllowed={#AllowedArch}
+ArchitecturesInstallIn64BitMode={#AllowedArch}
 
 AllowNoIcons=yes
 LicenseFile={#Source}\shared\gpl-3.0.rtf
 OutputDir={#Output}
 PrivilegesRequiredOverridesAllowed=dialog
-OutputBaseFilename={#MyAppNameMin}-{#AppVersion}-setup
+OutputBaseFilename={#MyAppNameMin}-{#AppVersion}{#SetupSuffix}-setup
 Compression=lzma
 SolidCompression=yes
 SetupIconFile={#Source}\src\images\icon.ico

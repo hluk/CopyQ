@@ -33,8 +33,26 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
-    name: Windows
-    runs-on: windows-2025
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            runner: windows-2025
+            vcvars_arch: x64
+            qt_host: windows
+            qt_arch: win64_msvc2022_64
+            artifact_suffix: ''
+            inno_arch: x64
+          - name: Windows ARM64
+            runner: windows-11-arm
+            vcvars_arch: arm64
+            qt_host: windows_arm64
+            qt_arch: win64_msvc2022_arm64
+            artifact_suffix: '-arm64'
+            inno_arch: arm64
     defaults:
       run:
         shell: bash
@@ -54,7 +72,7 @@ jobs:
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vsPath = & $vswhere -latest -property installationPath
-          cmd /c "`"$vsPath\VC\Auxiliary\Build\vcvarsall.bat`" x64 && set" | ForEach-Object {
+          cmd /c "`"$vsPath\VC\Auxiliary\Build\vcvarsall.bat`" ${{ matrix.vcvars_arch }} && set" | ForEach-Object {
               if ($_ -match '^([^=]+)=(.*)$') {
                   "$($matches[1])=$($matches[2])" >> $env:GITHUB_ENV
               }
@@ -64,19 +82,57 @@ jobs:
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
         with:
           version: ${{ env.QT_VERSION }}
-          arch: win64_msvc2022_64
+          host: ${{ matrix.qt_host }}
+          arch: ${{ matrix.qt_arch }}
           modules: qtimageformats qt5compat
           cache: true
           set-env: true
 
       - name: Set OpenSSL path
-        run: echo "OPENSSL_ROOT_DIR=C:/Program Files/OpenSSL" >> "$GITHUB_ENV"
+        shell: pwsh
+        run: |
+          $root = 'C:\Program Files\OpenSSL'
+          if (-not (Test-Path "$root\include\openssl\ssl.h")) {
+            throw "OpenSSL headers not found at $root\include\openssl\ssl.h"
+          }
+          $arch = '${{ matrix.vcvars_arch }}'
+          if ($arch -ne 'arm64') {
+            'OPENSSL_ROOT_DIR=C:/Program Files/OpenSSL' >> $env:GITHUB_ENV
+            return
+          }
+          # CMake's FindOpenSSL looks in lib/VC/x64, not lib/VC/arm64. Stage a
+          # root whose lib/ holds the ARM64 import libraries.
+          $cryptoLib = Get-ChildItem -Path $root -Recurse -Filter libcrypto.lib -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\arm64\\' } |
+            Select-Object -First 1
+          if (-not $cryptoLib) {
+            throw "ARM64 libcrypto.lib not found under $root"
+          }
+          $sslLib = Join-Path $cryptoLib.DirectoryName 'libssl.lib'
+          if (-not (Test-Path $sslLib)) {
+            throw "libssl.lib not next to $($cryptoLib.FullName)"
+          }
+          $stage = Join-Path $env:RUNNER_TEMP 'openssl-arm64'
+          New-Item -ItemType Directory -Force -Path "$stage\lib", "$stage\bin" | Out-Null
+          cmd /c "mklink /J `"$stage\include`" `"$root\include`""
+          if ($LASTEXITCODE -ne 0) { throw "Failed to link OpenSSL headers into $stage" }
+          Copy-Item $cryptoLib.FullName, $sslLib -Destination "$stage\lib" -Force
+          $bin = Join-Path $root 'bin'
+          Copy-Item (Join-Path $bin 'libcrypto*') -Destination "$stage\bin" -Force
+          Copy-Item (Join-Path $bin 'libssl*') -Destination "$stage\bin" -Force
+          if (-not (Get-ChildItem "$stage\bin\libcrypto*" -ErrorAction SilentlyContinue)) {
+            throw "No libcrypto DLL in $bin"
+          }
+          $stageUnix = ($stage -replace '\\', '/')
+          "OPENSSL_ROOT_DIR=$stageUnix" >> $env:GITHUB_ENV
+          Write-Host "OPENSSL_ROOT_DIR=$stageUnix"
+          Get-ChildItem "$stage\lib", "$stage\bin" | ForEach-Object { Write-Host $_.FullName }
 
       - name: Enable sccache
         uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
         with:
           variant: sccache
-          key: windows-msvc
+          key: windows-msvc-${{ matrix.vcvars_arch }}
 
       - name: Set up dependency paths
         run: |
@@ -93,7 +149,7 @@ jobs:
         with:
           path: ${{ github.workspace }}/deps/install
           key: >-
-            windows-deps
+            windows-deps-${{ matrix.vcvars_arch }}
             -kf${{ env.KF_VERSION }}.${{ env.KF_PATCH }}
             -qca${{ env.QCA_VERSION }}
             -qtkeychain${{ env.QTKEYCHAIN_VERSION }}
@@ -110,7 +166,7 @@ jobs:
         with:
           path: ${{ github.workspace }}/deps/install
           key: >-
-            windows-deps
+            windows-deps-${{ matrix.vcvars_arch }}
             -kf${{ env.KF_VERSION }}.${{ env.KF_PATCH }}
             -qca${{ env.QCA_VERSION }}
             -qtkeychain${{ env.QTKEYCHAIN_VERSION }}
@@ -167,40 +223,54 @@ jobs:
       - name: Build installer
         shell: pwsh
         run: |
-          & "C:/Program Files (x86)/Inno Setup 6/ISCC.exe" `
-            /O"$env:GITHUB_WORKSPACE" `
-            /DAppVersion="$env:APP_VERSION" `
-            /DAppVersionNumeric="$env:APP_VERSION_NUMERIC" `
-            /DRoot="$env:GITHUB_WORKSPACE/copyq-$env:APP_VERSION" `
-            /DSource="$env:GITHUB_WORKSPACE" `
-            "$env:GITHUB_WORKSPACE/shared/copyq.iss"
+          $iscc = @(
+            'C:\Program Files\Inno Setup 6\ISCC.exe',
+            'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw 'Inno Setup compiler (ISCC.exe) not found' }
+          Write-Host "Using $iscc"
+          $isccArgs = @(
+            "/O$env:GITHUB_WORKSPACE",
+            "/DAppVersion=$env:APP_VERSION",
+            "/DAppVersionNumeric=$env:APP_VERSION_NUMERIC",
+            "/DRoot=$env:GITHUB_WORKSPACE/copyq-$env:APP_VERSION",
+            "/DSource=$env:GITHUB_WORKSPACE",
+            "/DAllowedArch=$env:INNO_ARCH"
+          )
+          if ($env:SETUP_SUFFIX) { $isccArgs += "/DSetupSuffix=$env:SETUP_SUFFIX" }
+          $isccArgs += "$env:GITHUB_WORKSPACE/shared/copyq.iss"
+          & $iscc @isccArgs
+          if ($LASTEXITCODE -ne 0) { throw "ISCC exited with $LASTEXITCODE" }
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
           APP_VERSION_NUMERIC: ${{ steps.version_numeric.outputs.value }}
+          INNO_ARCH: ${{ matrix.inno_arch }}
+          SETUP_SUFFIX: ${{ matrix.artifact_suffix }}
 
       - name: Create portable zip
-        run: 7z a "copyq-${APP_VERSION}.zip" "copyq-${APP_VERSION}"
+        run: 7z a "copyq-${APP_VERSION}${ARTIFACT_SUFFIX}.zip" "copyq-${APP_VERSION}"
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
+          ARTIFACT_SUFFIX: ${{ matrix.artifact_suffix }}
 
       - name: Upload portable zip
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: copyq-${{ steps.version.outputs.version }}.zip
-          path: copyq-${{ steps.version.outputs.version }}.zip
+          name: copyq-${{ steps.version.outputs.version }}${{ matrix.artifact_suffix }}.zip
+          path: copyq-${{ steps.version.outputs.version }}${{ matrix.artifact_suffix }}.zip
           archive: false
 
       - name: Upload installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: copyq-${{ steps.version.outputs.version }}-setup.exe
-          path: copyq-${{ steps.version.outputs.version }}-setup.exe
+          name: copyq-${{ steps.version.outputs.version }}${{ matrix.artifact_suffix }}-setup.exe
+          path: copyq-${{ steps.version.outputs.version }}${{ matrix.artifact_suffix }}-setup.exe
           archive: false
 
       - name: Upload tests
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: copyq-${{ steps.version.outputs.version }}-tests.zip
+          name: copyq-${{ steps.version.outputs.version }}${{ matrix.artifact_suffix }}-tests.zip
           path: copyq-${{ steps.version.outputs.version }}-tests
           archive: true
 
