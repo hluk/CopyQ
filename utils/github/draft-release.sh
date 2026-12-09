@@ -125,6 +125,8 @@ expected_assets=(
     "CopyQ-${version}-macos-14.4-arm64.dmg:$macos_run_id"
     "copyq-${version}-setup.exe:$windows_run_id"
     "copyq-${version}.zip:$windows_run_id"
+    "copyq-${version}-arm64-setup.exe:$windows_run_id"
+    "copyq-${version}-arm64.zip:$windows_run_id"
 )
 
 for asset_mapping in "${expected_assets[@]}"; do
