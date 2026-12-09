@@ -274,6 +274,85 @@ jobs:
           path: copyq-${{ steps.version.outputs.version }}-tests
           archive: true
 
+      - name: Prepare Windows ARM desktop for tests
+        if: matrix.vcvars_arch == 'arm64'
+        shell: pwsh
+        run: |
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Text;
+          using System.Runtime.InteropServices;
+          public static class ArmDesktop {
+            delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
+            [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc lpEnumFunc, IntPtr lParam);
+            [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hWnd);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+            [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+            [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint uiAction, uint uiParam, UIntPtr pvParam, uint fWinIni);
+            [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint uiAction, uint uiParam, out uint pvParam, uint fWinIni);
+            const uint WM_CLOSE = 0x0010;
+            const uint SPI_GETFOREGROUNDLOCKTIMEOUT = 0x2000;
+            const uint SPI_SETFOREGROUNDLOCKTIMEOUT = 0x2001;
+            const uint SPIF_UPDATEINIFILE = 0x01;
+            const uint SPIF_SENDCHANGE = 0x02;
+
+            // Other windows on the runner desktop (its terminal and agent
+            // windows) keep taking the foreground on windows-11-arm, and
+            // SetForegroundWindow() is ignored until the foreground lock
+            // time-out expires. Make it expire immediately.
+            public static void UnlockForeground() {
+              SystemParametersInfo(SPI_SETFOREGROUNDLOCKTIMEOUT, 0, UIntPtr.Zero, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
+              uint timeout;
+              SystemParametersInfo(SPI_GETFOREGROUNDLOCKTIMEOUT, 0, out timeout, 0);
+              Console.WriteLine("ForegroundLockTimeout=" + timeout);
+            }
+            public static int CloseBlockingWindows() {
+              int closed = 0;
+              EnumWindows((hWnd, lParam) => {
+                if (!IsWindowVisible(hWnd)) return true;
+                var cls = new StringBuilder(256);
+                var title = new StringBuilder(512);
+                GetClassName(hWnd, cls, cls.Capacity);
+                GetWindowText(hWnd, title, title.Capacity);
+                string c = cls.ToString();
+                string t = title.ToString();
+                // Shell UI (Search, Start, the Microsoft account first-logon
+                // page) uses this class and keeps the foreground on windows-11-arm.
+                bool dismiss = c == "Windows.UI.Core.CoreWindow"
+                  || t.IndexOf("privacy settings", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!dismiss) return true;
+                Console.WriteLine("Closing " + c + " / " + t);
+                SendMessage(hWnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                closed++;
+                return true;
+              }, IntPtr.Zero);
+              return closed;
+            }
+            [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+            public static void LogForeground() {
+              var fg = GetForegroundWindow();
+              var cls = new StringBuilder(256);
+              var title = new StringBuilder(512);
+              GetClassName(fg, cls, cls.Capacity);
+              GetWindowText(fg, title, title.Capacity);
+              Console.WriteLine("Foreground " + cls + " / " + title);
+            }
+          }
+          '@
+          $closed = [ArmDesktop]::CloseBlockingWindows()
+          Write-Host "Closed $closed window(s)"
+          foreach ($name in @('WWAHost', 'SearchHost', 'SearchApp', 'StartMenuExperienceHost')) {
+            Get-Process $name -ErrorAction SilentlyContinue | ForEach-Object {
+              Write-Host "Stopping $($_.ProcessName) pid=$($_.Id)"
+              Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+            }
+          }
+          [ArmDesktop]::UnlockForeground()
+          Start-Sleep -Seconds 2
+          [ArmDesktop]::LogForeground()
+          $global:LASTEXITCODE = 0
+
       - name: Set up GPG for tests
         shell: pwsh
         run: |
