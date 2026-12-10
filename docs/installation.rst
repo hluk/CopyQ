@@ -65,6 +65,14 @@ executable and run it:
 The AppImage does not add ``copyq`` to ``PATH``; run the downloaded file
 instead.
 
+Because the AppImage is a single standalone file, upgrading or uninstalling it
+only affects the downloaded file. To upgrade it, first exit CopyQ (select
+**Exit** from the tray menu or press ``Ctrl-Q`` in the CopyQ window), then
+download the new AppImage and use it to replace only the specific AppImage file
+you previously downloaded. To uninstall it, exit CopyQ and remove only that
+specific downloaded AppImage file. Neither action removes CopyQ settings or
+clipboard history.
+
 Alternatively, you can use `Flatpak <https://flatpak.org/>`__ to install
 `CopyQ from Flathub <https://flathub.org/apps/com.github.hluk.copyq>`__.
 See `Flathub Setup <https://flathub.org/setup>`__ for initial Flatpak/Flathub
