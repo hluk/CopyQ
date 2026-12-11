@@ -95,6 +95,7 @@ struct MainWindowOptions {
 
     bool hideMainWindow = false;
     bool closeOnUnfocus = false;
+    bool showWindowAtCursor = false;
 
     int itemActivationCommands = ActivateCloses;
 
