@@ -66,6 +66,7 @@
 
 #include <QAction>
 #include <QCloseEvent>
+#include <QCursor>
 #include <QDesktopServices>
 #include <QFile>
 #include <QFileDialog>
@@ -80,6 +81,7 @@
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QSaveFile>
+#include <QScreen>
 #include <QShortcut>
 #include <QSizeGrip>
 #include <QSystemTrayIcon>
@@ -3211,6 +3213,7 @@ void MainWindow::loadSettings(QSettings &settings, AppConfig *appConfig)
                                                       : Qt::ToolButtonTextUnderIcon);
 
     m_options.closeOnUnfocus = appConfig->option<Config::close_on_unfocus>();
+    m_options.showWindowAtCursor = appConfig->option<Config::show_window_at_cursor>();
 
     WindowFlags flags(this);
     const bool alwaysOnTop = appConfig->option<Config::always_on_top>();
@@ -3315,10 +3318,33 @@ void MainWindow::showWindow()
 
     moveToCurrentWorkspace(this);
 
-    if ( !isGeometryGuardBlockedUntilHidden(this) && (m_wasMaximized || isMaximized()) )
+    if ( !isGeometryGuardBlockedUntilHidden(this) && (m_wasMaximized || isMaximized()) ) {
         showMaximized();
-    else
+    } else {
         showNormal();
+
+        // Show the window near the mouse cursor so that it does not appear at
+        // a random place when it is opened from a keyboard shortcut.
+        if ( m_options.showWindowAtCursor && !isGeometryGuardBlockedUntilHidden(this) ) {
+            QScreen *screen = QGuiApplication::screenAt(QCursor::pos());
+            if (!screen)
+                screen = QGuiApplication::primaryScreen();
+            if (screen) {
+                const QRect available = screen->availableGeometry();
+                const QPoint cursorPosition = QCursor::pos();
+                const QSize windowSize = size();
+                move(
+                    qBound( available.left(),
+                            cursorPosition.x() - windowSize.width() / 2,
+                            qMax(available.left(),
+                                 available.right() - windowSize.width() + 1) ),
+                    qBound( available.top(),
+                            cursorPosition.y() - 24,
+                            qMax(available.top(),
+                                 available.bottom() - windowSize.height() + 1) ) );
+            }
+        }
+    }
 
     ensureWindowOnScreen(this);
 
