@@ -39,6 +39,7 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QScrollArea>
+#include <QSpinBox>
 #include <QTranslator>
 
 namespace {
@@ -139,6 +140,15 @@ ConfigurationManager::ConfigurationManager(const ClipboardBrowserSharedPtr &shar
 
     if (itemFactory)
         m_tabShortcuts->addCommands( itemFactory->commands() );
+
+    // Some layouts squeeze the numeric fields below their size hint (e.g. with
+    // compact styles or high DPI scaling), which clips values such as the
+    // maximum item count. Keep them at least at their size hint.
+    for ( QSpinBox *spinBox : findChildren<QSpinBox*>() ) {
+        spinBox->ensurePolished();
+        spinBox->setMinimumWidth(
+            qMax(spinBox->minimumWidth(), spinBox->sizeHint().width()) );
+    }
 }
 
 ConfigurationManager::ConfigurationManager()
