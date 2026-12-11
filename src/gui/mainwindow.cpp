@@ -65,6 +65,7 @@
 #endif
 
 #include <QAction>
+#include <QBoxLayout>
 #include <QCloseEvent>
 #include <QDesktopServices>
 #include <QFile>
@@ -3209,6 +3210,23 @@ void MainWindow::loadSettings(QSettings &settings, AppConfig *appConfig)
     bool hideToolBarLabels = appConfig->option<Config::hide_toolbar_labels>();
     m_toolBar->setToolButtonStyle(hideToolBarLabels ? Qt::ToolButtonIconOnly
                                                       : Qt::ToolButtonTextUnderIcon);
+
+    // Show the search bar below the item list.
+    m_options.searchBarAtBottom = appConfig->option<Config::search_bar_at_bottom>();
+    if (auto *centralLayout =
+            qobject_cast<QBoxLayout*>(ui->searchBar->parentWidget()->layout()))
+    {
+        const bool atBottom = m_options.searchBarAtBottom;
+        if ( centralLayout->indexOf(ui->searchBar)
+             != (atBottom ? centralLayout->count() - 1 : 0) )
+        {
+            centralLayout->removeWidget(ui->searchBar);
+            if (atBottom)
+                centralLayout->addWidget(ui->searchBar);
+            else
+                centralLayout->insertWidget(0, ui->searchBar);
+        }
+    }
 
     m_options.closeOnUnfocus = appConfig->option<Config::close_on_unfocus>();
 
