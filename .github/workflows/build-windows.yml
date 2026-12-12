@@ -223,24 +223,15 @@ jobs:
       - name: Build installer
         shell: pwsh
         run: |
-          $iscc = @(
-            'C:\Program Files\Inno Setup 6\ISCC.exe',
-            'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
-          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $iscc) { throw 'Inno Setup compiler (ISCC.exe) not found' }
-          Write-Host "Using $iscc"
-          $isccArgs = @(
-            "/O$env:GITHUB_WORKSPACE",
-            "/DAppVersion=$env:APP_VERSION",
-            "/DAppVersionNumeric=$env:APP_VERSION_NUMERIC",
-            "/DRoot=$env:GITHUB_WORKSPACE/copyq-$env:APP_VERSION",
-            "/DSource=$env:GITHUB_WORKSPACE",
-            "/DAllowedArch=$env:INNO_ARCH"
-          )
-          if ($env:SETUP_SUFFIX) { $isccArgs += "/DSetupSuffix=$env:SETUP_SUFFIX" }
-          $isccArgs += "$env:GITHUB_WORKSPACE/shared/copyq.iss"
-          & $iscc @isccArgs
-          if ($LASTEXITCODE -ne 0) { throw "ISCC exited with $LASTEXITCODE" }
+          & ISCC `
+            "/O$env:GITHUB_WORKSPACE" `
+            "/DAppVersion=$env:APP_VERSION" `
+            "/DAppVersionNumeric=$env:APP_VERSION_NUMERIC" `
+            "/DRoot=$env:GITHUB_WORKSPACE/copyq-$env:APP_VERSION" `
+            "/DSource=$env:GITHUB_WORKSPACE" `
+            "/DAllowedArch=$env:INNO_ARCH" `
+            "/DSetupSuffix=$env:SETUP_SUFFIX" `
+            "$env:GITHUB_WORKSPACE/shared/copyq.iss"
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
           APP_VERSION_NUMERIC: ${{ steps.version_numeric.outputs.value }}
