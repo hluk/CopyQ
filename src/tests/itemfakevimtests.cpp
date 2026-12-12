@@ -71,6 +71,17 @@ void ItemFakeVimTests::createItem()
     RUN(args << "read" << "0", "ABC\nXYZ\nDEF");
 }
 
+void ItemFakeVimTests::pasteAfterWrappedLine()
+{
+    const Args args = Args() << "tab" << testTab(1);
+    const QString longLine = QStringLiteral("wrapped text ").repeated(100).trimmed();
+
+    RUN(args << "add" << ("short\n" + longLine), "");
+    RUN(args << "edit" << "0", "");
+    KEYS(":ggyyjp:wq" << "ENTER");
+    RUN(args << "read" << "0", ("short\n" + longLine + "\nshort").toUtf8());
+}
+
 void ItemFakeVimTests::blockSelection()
 {
     const QString tab1 = testTab(1);

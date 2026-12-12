@@ -7847,7 +7847,7 @@ void FakeVimHandler::Private::pasteText(bool afterCursor)
             if (pasteAfter) {
                 lastLine = document()->lastBlock() == this->block();
                 if (lastLine) {
-                    tc.movePosition(EndOfLine, MoveAnchor);
+                    tc.movePosition(EndOfDocument, MoveAnchor);
                     tc.insertBlock();
                 }
                 moveDown();
