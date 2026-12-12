@@ -232,6 +232,13 @@ struct hide_toolbar_labels : Config<bool> {
     static Value defaultValue() { return true; }
 };
 
+struct search_bar_at_bottom : Config<bool> {
+    static QString name() { return QStringLiteral("search_bar_at_bottom"); }
+    static const char *description() {
+        return "Show the search bar below the item list instead of above it";
+    }
+};
+
 struct disable_tray : Config<bool> {
     static QString name() { return QStringLiteral("disable_tray"); }
 };

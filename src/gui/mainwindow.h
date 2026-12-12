@@ -92,6 +92,7 @@ struct MainWindowOptions {
 
     bool hideTabs = false;
     bool hideMenuBar = false;
+    bool searchBarAtBottom = false;
 
     bool hideMainWindow = false;
     bool closeOnUnfocus = false;
