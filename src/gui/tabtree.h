@@ -67,6 +67,8 @@ public:
 
     QSize sizeHint() const override;
 
+    int widthCap() const;
+
 signals:
     void currentTabChanged(int index);
     void tabTreeMenuRequested(const QPoint &pos, const QString &groupPath);
@@ -88,6 +90,11 @@ private:
     void updateSize();
     void doUpdateSize();
 
+    bool handleResizeEvent(QObject *object, QEvent *event);
+    bool isResizeEdge(const QMouseEvent *event) const;
+    int resizeWidth(const QMouseEvent *event) const;
+    void saveWidthCap() const;
+
     void requestTabMenu(QPoint itemPosition, QPoint menuPosition);
     void deleteItem(QTreeWidgetItem *item);
 
@@ -96,4 +103,9 @@ private:
     QTimer m_timerUpdate;
     QList<QTreeWidgetItem*> m_tabs;
     QList<QString> m_collapsedPaths;
+    int m_widthCap = 0;
+    int m_naturalWidth = 0;
+    int m_resizeStartWidth = 0;
+    qreal m_resizeStartX = 0;
+    bool m_resizing = false;
 };

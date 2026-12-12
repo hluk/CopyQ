@@ -2,10 +2,10 @@
 
 #include "tabtree.h"
 
-#include "common/appconfig.h"
 #include "common/common.h"
 #include "common/display.h"
 #include "common/timer.h"
+#include "gui/geometry.h"
 #include "gui/iconfactory.h"
 #include "gui/iconfont.h"
 #include "gui/tabicons.h"
@@ -27,6 +27,10 @@ enum {
     DataItemCount
 };
 
+constexpr int resizeAreaWidth = 8;
+constexpr int minimumTabTreeWidth = 32;
+constexpr auto widthCapStateOption = "Options/MainWindow_tab_tree_width_cap";
+
 void updateItemSize(QTreeWidgetItem *item)
 {
     QSize size(0, 0);
@@ -36,9 +40,9 @@ void updateItemSize(QTreeWidgetItem *item)
     if (w) {
         size = w->minimumSizeHint();
 
-        const AppConfig appConfig;
+        const auto tree = qobject_cast<TabTree*>(item->treeWidget());
         const QVariant fullSizeHint = w->property("_copyqFullSizeHint");
-        if (appConfig.option<Config::tab_tree_max_width>() > 0 && fullSizeHint.isValid())
+        if (tree && tree->widthCap() > 0 && fullSizeHint.isValid())
             size = fullSizeHint.toSize();
 
         if (!item->icon(0).isNull()) {
@@ -182,8 +186,8 @@ public:
         QString text = m_text;
         QString toolTip;
 
-        const AppConfig appConfig;
-        if (appConfig.option<Config::tab_tree_max_width>() > 0) {
+        const auto tree = qobject_cast<TabTree*>(m_treeWidget);
+        if (tree && tree->widthCap() > 0) {
             const QPoint labelPosition = m_label->mapToGlobal(QPoint(0, 0))
                 - m_treeWidget->viewport()->mapToGlobal(QPoint(0, 0));
             int width = m_treeWidget->viewport()->width() - labelPosition.x();
@@ -319,6 +323,10 @@ TabTree::TabTree(QWidget *parent)
     verticalScrollBar()->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Ignored);
 
     verticalScrollBar()->installEventFilter(this);
+    viewport()->installEventFilter(this);
+    viewport()->setMouseTracking(true);
+    verticalScrollBar()->setMouseTracking(true);
+    m_widthCap = qMax(0, geometryOptionValue(QString::fromLatin1(widthCapStateOption)).toInt());
 
     connect( this, &QTreeWidget::itemCollapsed, this, &TabTree::updateSize );
     connect( this, &QTreeWidget::itemExpanded, this, &TabTree::updateSize );
@@ -387,7 +395,7 @@ void TabTree::setTabItemCount(QTreeWidgetItem *item, const QString &itemCount)
 
     ItemLabel *label = itemLabel(item);
     Q_ASSERT(label);
-    label->setItemCountLabel(itemCount);
+    label->updateFromItem(item);
 
     updateItemSize(item);
     updateSize();
@@ -595,6 +603,11 @@ QSize TabTree::sizeHint() const
     return minimumSizeHint();
 }
 
+int TabTree::widthCap() const
+{
+    return m_widthCap;
+}
+
 void TabTree::contextMenuEvent(QContextMenuEvent *event)
 {
     requestTabMenu(event->pos(), event->globalPos());
@@ -712,8 +725,87 @@ void TabTree::dropEvent(QDropEvent *event)
     }
 }
 
+bool TabTree::isResizeEdge(const QMouseEvent *event) const
+{
+    const QPoint edge(isLeftToRight() ? width() - 1 : 0, 0);
+    const qreal edgeX = mapToGlobal(edge).x();
+    return qAbs(event->globalPosition().x() - edgeX) <= resizeAreaWidth;
+}
+
+int TabTree::resizeWidth(const QMouseEvent *event) const
+{
+    const qreal direction = isLeftToRight() ? 1.0 : -1.0;
+    const qreal width = m_resizeStartWidth
+        + direction * (event->globalPosition().x() - m_resizeStartX);
+    return qMax(minimumTabTreeWidth, qRound(width));
+}
+
+void TabTree::saveWidthCap() const
+{
+    setGeometryOptionValue(QString::fromLatin1(widthCapStateOption), m_widthCap);
+}
+
+bool TabTree::handleResizeEvent(QObject *object, QEvent *event)
+{
+    if (object != viewport() && object != verticalScrollBar())
+        return false;
+
+    auto widget = static_cast<QWidget*>(object);
+
+    if (event->type() == QEvent::MouseButtonPress) {
+        auto mouseEvent = static_cast<QMouseEvent*>(event);
+        if (mouseEvent->button() != Qt::LeftButton || !isResizeEdge(mouseEvent))
+            return false;
+
+        m_resizing = true;
+        m_resizeStartWidth = width();
+        m_resizeStartX = mouseEvent->globalPosition().x();
+        widget->setCursor(Qt::SplitHCursor);
+        return true;
+    }
+
+    if (event->type() == QEvent::MouseMove) {
+        auto mouseEvent = static_cast<QMouseEvent*>(event);
+        if (m_resizing) {
+            const int targetWidth = resizeWidth(mouseEvent);
+            const int widthCap = targetWidth >= m_naturalWidth ? 0 : targetWidth;
+            if (widthCap != m_widthCap) {
+                m_widthCap = widthCap;
+                updateSize();
+            }
+            return true;
+        }
+
+        if (mouseEvent->buttons() == Qt::NoButton) {
+            if (isResizeEdge(mouseEvent))
+                widget->setCursor(Qt::SplitHCursor);
+            else
+                widget->unsetCursor();
+        }
+        return false;
+    }
+
+    if (event->type() == QEvent::MouseButtonRelease) {
+        auto mouseEvent = static_cast<QMouseEvent*>(event);
+        if (mouseEvent->button() != Qt::LeftButton || !m_resizing)
+            return false;
+
+        m_resizing = false;
+        saveWidthCap();
+        return true;
+    }
+
+    if (event->type() == QEvent::Leave && !m_resizing)
+        widget->unsetCursor();
+
+    return false;
+}
+
 bool TabTree::eventFilter(QObject *obj, QEvent *event)
 {
+    if (handleResizeEvent(obj, event))
+        return true;
+
     if ( obj == verticalScrollBar()
          && (event->type() == QEvent::Show || event->type() == QEvent::Hide) ) {
         updateSize();
@@ -787,9 +879,9 @@ void TabTree::doUpdateSize()
     resizeColumnToContents(0);
     const int columnWidth = sizeHintForColumn(0);
     w += columnWidth;
+    m_naturalWidth = w;
 
-    const AppConfig appConfig;
-    const int maxWidth = appConfig.option<Config::tab_tree_max_width>();
+    const int maxWidth = m_widthCap;
     const bool widthCapped = maxWidth > 0 && w > maxWidth;
     if (widthCapped) {
         const int marginsAndScrollBarWidth = w - columnWidth;
@@ -799,10 +891,9 @@ void TabTree::doUpdateSize()
 
     setFixedWidth(w);
 
-    if (widthCapped) {
+    if (widthCapped)
         doItemsLayout();
-        updateItemLabels(this);
-    }
+    updateItemLabels(this);
 }
 
 void TabTree::requestTabMenu(QPoint itemPosition, QPoint menuPosition)

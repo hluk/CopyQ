@@ -356,7 +356,7 @@ private slots:
     void expireEncryptionPassword();
     void expireEncryptionPasswordOnConfigChange();
 
-    void tabTreeMaximumWidth();
+    void tabTreeDragResize();
     void dragNDropItemOrder();
     void dragNDropItemToTabTree();
     void dragNDropTreeTab();

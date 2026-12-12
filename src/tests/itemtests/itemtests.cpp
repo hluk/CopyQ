@@ -548,6 +548,31 @@ QVariant ItemTestsLoader::scriptCallback(const QVariantList &arguments)
         return false;
     }
 
+    if (cmd == "dragWidgetRightEdge") {
+        const QString objectName = arguments.value(1).toString();
+        const int targetWidth = arguments.value(2).toInt();
+        for (auto window : QApplication::topLevelWidgets()) {
+            for (auto widget : window->findChildren<QWidget*>()) {
+                if (!widget->isVisible() || widget->objectName() != objectName)
+                    continue;
+
+                QWidget *target = widget;
+                if (auto scrollArea = qobject_cast<QAbstractScrollArea*>(widget))
+                    target = scrollArea->viewport();
+
+                const QPoint globalStart = widget->mapToGlobal(
+                    QPoint(widget->width() - 1, widget->height() / 2));
+                const QPoint start = target->mapFromGlobal(globalStart);
+                const QPoint end = start + QPoint(targetWidth - widget->width(), 0);
+                QTest::mousePress(target, Qt::LeftButton, {}, start);
+                QTest::mouseMove(target, end);
+                QTest::mouseRelease(target, Qt::LeftButton, {}, end);
+                return true;
+            }
+        }
+        return false;
+    }
+
     if (cmd == "widgetFullyVisible") {
         const QString objectName = arguments.value(1).toString();
         const QByteArray propertyName = arguments.value(2).toString().toUtf8();
