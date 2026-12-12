@@ -89,44 +89,7 @@ jobs:
           set-env: true
 
       - name: Set OpenSSL path
-        shell: pwsh
-        run: |
-          $root = 'C:\Program Files\OpenSSL'
-          if (-not (Test-Path "$root\include\openssl\ssl.h")) {
-            throw "OpenSSL headers not found at $root\include\openssl\ssl.h"
-          }
-          $arch = '${{ matrix.vcvars_arch }}'
-          if ($arch -ne 'arm64') {
-            'OPENSSL_ROOT_DIR=C:/Program Files/OpenSSL' >> $env:GITHUB_ENV
-            return
-          }
-          # CMake's FindOpenSSL looks in lib/VC/x64, not lib/VC/arm64. Stage a
-          # root whose lib/ holds the ARM64 import libraries.
-          $cryptoLib = Get-ChildItem -Path $root -Recurse -Filter libcrypto.lib -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -match '\\arm64\\' } |
-            Select-Object -First 1
-          if (-not $cryptoLib) {
-            throw "ARM64 libcrypto.lib not found under $root"
-          }
-          $sslLib = Join-Path $cryptoLib.DirectoryName 'libssl.lib'
-          if (-not (Test-Path $sslLib)) {
-            throw "libssl.lib not next to $($cryptoLib.FullName)"
-          }
-          $stage = Join-Path $env:RUNNER_TEMP 'openssl-arm64'
-          New-Item -ItemType Directory -Force -Path "$stage\lib", "$stage\bin" | Out-Null
-          cmd /c "mklink /J `"$stage\include`" `"$root\include`""
-          if ($LASTEXITCODE -ne 0) { throw "Failed to link OpenSSL headers into $stage" }
-          Copy-Item $cryptoLib.FullName, $sslLib -Destination "$stage\lib" -Force
-          $bin = Join-Path $root 'bin'
-          Copy-Item (Join-Path $bin 'libcrypto*') -Destination "$stage\bin" -Force
-          Copy-Item (Join-Path $bin 'libssl*') -Destination "$stage\bin" -Force
-          if (-not (Get-ChildItem "$stage\bin\libcrypto*" -ErrorAction SilentlyContinue)) {
-            throw "No libcrypto DLL in $bin"
-          }
-          $stageUnix = ($stage -replace '\\', '/')
-          "OPENSSL_ROOT_DIR=$stageUnix" >> $env:GITHUB_ENV
-          Write-Host "OPENSSL_ROOT_DIR=$stageUnix"
-          Get-ChildItem "$stage\lib", "$stage\bin" | ForEach-Object { Write-Host $_.FullName }
+        run: echo "OPENSSL_ROOT_DIR=C:/Program Files/OpenSSL" >> "$GITHUB_ENV"
 
       - name: Enable sccache
         uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
@@ -265,139 +228,6 @@ jobs:
           path: copyq-${{ steps.version.outputs.version }}-tests
           archive: true
 
-      - name: Prepare Windows ARM desktop for tests
-        if: matrix.vcvars_arch == 'arm64'
-        shell: pwsh
-        run: |
-          Add-Type -TypeDefinition @'
-          using System;
-          using System.Text;
-          using System.Runtime.InteropServices;
-          public static class ArmDesktop {
-            delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
-            [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc lpEnumFunc, IntPtr lParam);
-            [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hWnd);
-            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
-            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
-            [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
-            [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int dwProcessId);
-            [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint uiAction, uint uiParam, UIntPtr pvParam, uint fWinIni);
-            [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint uiAction, uint uiParam, out uint pvParam, uint fWinIni);
-            const uint WM_CLOSE = 0x0010;
-            const int ASFW_ANY = -1;
-            const uint SPI_GETFOREGROUNDLOCKTIMEOUT = 0x2000;
-            const uint SPI_SETFOREGROUNDLOCKTIMEOUT = 0x2001;
-            const uint SPIF_UPDATEINIFILE = 0x01;
-            const uint SPIF_SENDCHANGE = 0x02;
-
-            // Other windows on the runner desktop (its terminal and agent
-            // windows) keep taking the foreground on windows-11-arm, and
-            // SetForegroundWindow() is ignored until the foreground lock
-            // time-out expires. Make it expire immediately.
-            public static void UnlockForeground() {
-              AllowSetForegroundWindow(ASFW_ANY);
-              SystemParametersInfo(SPI_SETFOREGROUNDLOCKTIMEOUT, 0, UIntPtr.Zero, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
-              uint timeout;
-              SystemParametersInfo(SPI_GETFOREGROUNDLOCKTIMEOUT, 0, out timeout, 0);
-              Console.WriteLine("ForegroundLockTimeout=" + timeout);
-            }
-            public static int CloseBlockingWindows() {
-              int closed = 0;
-              EnumWindows((hWnd, lParam) => {
-                if (!IsWindowVisible(hWnd)) return true;
-                var cls = new StringBuilder(256);
-                var title = new StringBuilder(512);
-                GetClassName(hWnd, cls, cls.Capacity);
-                GetWindowText(hWnd, title, title.Capacity);
-                string c = cls.ToString();
-                string t = title.ToString();
-                // Shell UI (Search, Start, the Microsoft account first-logon
-                // page) uses this class and keeps the foreground on windows-11-arm.
-                bool dismiss = c == "Windows.UI.Core.CoreWindow"
-                  || t.IndexOf("privacy settings", StringComparison.OrdinalIgnoreCase) >= 0;
-                if (!dismiss) return true;
-                Console.WriteLine("Closing " + c + " / " + t);
-                SendMessage(hWnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
-                closed++;
-                return true;
-              }, IntPtr.Zero);
-              return closed;
-            }
-            [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-            public static void LogForeground() {
-              var fg = GetForegroundWindow();
-              var cls = new StringBuilder(256);
-              var title = new StringBuilder(512);
-              GetClassName(fg, cls, cls.Capacity);
-              GetWindowText(fg, title, title.Capacity);
-              Console.WriteLine("Foreground " + cls + " / " + title);
-            }
-          }
-          '@
-          $closed = [ArmDesktop]::CloseBlockingWindows()
-          Write-Host "Closed $closed window(s)"
-          foreach ($name in @('WWAHost', 'SearchHost', 'SearchApp', 'StartMenuExperienceHost')) {
-            Get-Process $name -ErrorAction SilentlyContinue | ForEach-Object {
-              Write-Host "Stopping $($_.ProcessName) pid=$($_.Id)"
-              Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
-            }
-          }
-          [ArmDesktop]::UnlockForeground()
-          $watchdogScript = Join-Path $env:RUNNER_TEMP 'arm-desktop-watchdog.ps1'
-          Set-Content -Path $watchdogScript -Value @'
-          $ErrorActionPreference = 'SilentlyContinue'
-          Add-Type -TypeDefinition @"
-          using System;
-          using System.Text;
-          using System.Runtime.InteropServices;
-          public static class ArmWatchdog {
-            [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
-            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
-            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
-            [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
-            [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int dwProcessId);
-            public const uint WM_CLOSE = 0x0010;
-            public const int ASFW_ANY = -1;
-            public static string GetClass(IntPtr h) {
-              var sb = new StringBuilder(256);
-              GetClassName(h, sb, sb.Capacity);
-              return sb.ToString();
-            }
-            public static string GetTitle(IntPtr h) {
-              var sb = new StringBuilder(512);
-              GetWindowText(h, sb, sb.Capacity);
-              return sb.ToString();
-            }
-          }
-          "@
-          $shellHosts = @('WWAHost', 'SearchHost', 'SearchApp', 'StartMenuExperienceHost')
-          while ($true) {
-            $fg = [ArmWatchdog]::GetForegroundWindow()
-            if ($fg -ne [IntPtr]::Zero) {
-              $cls = [ArmWatchdog]::GetClass($fg)
-              $title = [ArmWatchdog]::GetTitle($fg)
-              $fgPid = [uint32]0
-              [ArmWatchdog]::GetWindowThreadProcessId($fg, [ref]$fgPid) | Out-Null
-              $proc = if ($fgPid -ne 0) { (Get-Process -Id $fgPid).ProcessName } else { '' }
-              if ($cls -eq 'Windows.UI.Core.CoreWindow' -or $title.IndexOf('privacy settings', [StringComparison]::OrdinalIgnoreCase) -ge 0) {
-                [ArmWatchdog]::SendMessage($fg, [ArmWatchdog]::WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
-              }
-              if ($shellHosts -contains $proc) {
-                Stop-Process -Id $fgPid -Force
-              }
-            }
-            [ArmWatchdog]::AllowSetForegroundWindow([ArmWatchdog]::ASFW_ANY) | Out-Null
-            Start-Sleep -Seconds 2
-          }
-          '@
-          $watchdog = Start-Process -FilePath pwsh -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $watchdogScript) -WindowStyle Hidden -PassThru
-          Set-Content -Path (Join-Path $env:RUNNER_TEMP 'arm-desktop-watchdog.pid') -Value $watchdog.Id
-          Write-Host "Started ARM desktop watchdog pid=$($watchdog.Id)"
-          Start-Sleep -Seconds 2
-          [ArmDesktop]::LogForeground()
-          $global:LASTEXITCODE = 0
-
       - name: Set up GPG for tests
         shell: pwsh
         run: |
@@ -407,6 +237,23 @@ jobs:
 
       - name: Test
         run: |
+          if [[ "${{ matrix.vcvars_arch }}" == "arm64" ]]; then
+            # windows-11-arm boots with UWP shell windows (WWAHost "Microsoft account",
+            # SearchHost "Search") that block AttachThreadInput() with ERROR_ACCESS_DENIED
+            # and break focus/paste tests. Clear them once, zero ForegroundLockTimeout,
+            # and only stop a shell host if it reclaims the foreground during tests.
+            pwsh -NoProfile -Command - <<'EOF' &
+          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Win32 { [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int p); [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint p, UIntPtr v, uint f); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid); }'
+          [void][Win32]::AllowSetForegroundWindow(-1)
+          [void][Win32]::SystemParametersInfo(0x2001, 0, [UIntPtr]::Zero, 0x03)
+          $shellHosts = @('WWAHost', 'SearchHost', 'SearchApp', 'StartMenuExperienceHost')
+          Stop-Process -Name $shellHosts -Force -ErrorAction SilentlyContinue
+          while ($true) { Start-Sleep 2; $fg = [Win32]::GetForegroundWindow(); $p = [uint32]0; if ($fg -ne [IntPtr]::Zero) { [void][Win32]::GetWindowThreadProcessId($fg, [ref]$p); $proc = Get-Process -Id $p -ErrorAction SilentlyContinue; if ($proc -and $shellHosts -contains $proc.ProcessName) { Stop-Process -Id $p -Force -ErrorAction SilentlyContinue } } }
+          EOF
+            guard_pid=$!
+            trap 'kill -9 "$guard_pid" 2>/dev/null || true' EXIT
+            sleep 3
+          fi
           export PATH="$PWD:/c/Program Files/Git/usr/bin"
           mv -v "${APP}-tests/"* "${APP}/"
           cd "${APP}"
@@ -416,15 +263,3 @@ jobs:
           QT_FORCE_STDERR_LOGGING: 1
           COPYQ_LOG_LEVEL: DEBUG
           COPYQ_TESTS_RERUN_FAILED: 1
-
-      - name: Stop Windows ARM desktop watchdog
-        if: always() && matrix.vcvars_arch == 'arm64'
-        shell: pwsh
-        run: |
-          $pidFile = Join-Path $env:RUNNER_TEMP 'arm-desktop-watchdog.pid'
-          if (Test-Path $pidFile) {
-            $watchdogPid = Get-Content $pidFile -ErrorAction SilentlyContinue
-            if ($watchdogPid) {
-              Stop-Process -Id $watchdogPid -Force -ErrorAction SilentlyContinue
-            }
-          }
