@@ -3,10 +3,12 @@
 #pragma once
 
 
+#include <QPointer>
 #include <QStringList>
 #include <QVariantMap>
 
 class QAction;
+class QEventLoop;
 class QProcess;
 
 /**
@@ -56,6 +58,7 @@ public:
     /** Execute command. */
     void start();
 
+    /** Return false on timeout or if already waiting for this running action. */
     bool waitForFinished(int msecs = -1);
 
     bool isRunning() const;
@@ -119,6 +122,7 @@ private:
     QByteArray m_errorOutput;
     bool m_failed;
     bool m_readOutput = false;
+    QPointer<QEventLoop> m_waitLoop;
     int m_currentLine;
     QString m_name;
     QVariantMap m_data;
