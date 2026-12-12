@@ -99,8 +99,18 @@ void ActionTests::deletedWhileWaiting() const
     startWaitingAction(action.get());
     QVERIFY(action->isRunning());
 
-    QTimer::singleShot(0, &callbackContext, [&action] { action.reset(); });
-    const bool finished = action->waitForFinished(100);
+    // Destruction must wake the wait even without an actionFinished signal.
+    // Start the watchdog after destruction so process teardown time is irrelevant.
+    QTimer watchdog;
+    watchdog.setSingleShot(true);
+    QTimer::singleShot(0, &callbackContext, [&action, &watchdog] {
+        action->blockSignals(true);
+        action->requestKill();
+        action.reset();
+        watchdog.start(100);
+    });
+    const bool finished = action->waitForFinished(2000);
     QVERIFY(observer.isNull());
     QVERIFY(finished);
+    QVERIFY(watchdog.isActive());
 }

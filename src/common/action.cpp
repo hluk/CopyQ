@@ -296,17 +296,17 @@ bool Action::waitForFinished(int msecs)
     if ( !isRunning() )
         return true;
 
-    // Processing events below can re-enter a caller that is stopping this
-    // action (for example, another clipboard provider replacing it). Do not
-    // nest another event loop waiting for the very same process to finish.
-    if (m_waitingForFinished)
+    // Dispatching events can re-enter the caller for the same action.
+    if (m_waitLoop)
         return false;
-    m_waitingForFinished = true;
 
     QPointer<QObject> self(this);
     QEventLoop loop;
+    // QPointer clears itself when the local loop goes out of scope.
+    m_waitLoop = &loop;
     QTimer t;
     connect(this, &Action::actionFinished, &loop, &QEventLoop::quit);
+    connect(this, &QObject::destroyed, &loop, &QEventLoop::quit);
     if (msecs >= 0) {
         connect(&t, &QTimer::timeout, &loop, &QEventLoop::quit);
         t.setSingleShot(true);
@@ -318,13 +318,7 @@ bool Action::waitForFinished(int msecs)
     while ( self && isRunning() && (msecs < 0 || t.isActive()) )
         QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents, 10);
 
-    if (!self)
-        return true;
-
-    // The action can be deleted while processing events, so a scoped rollback
-    // referring to the member would not be safe here.
-    m_waitingForFinished = false;
-    return !isRunning();
+    return !self || !isRunning();
 }
 
 bool Action::isRunning() const
