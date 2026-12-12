@@ -1,3 +1,15 @@
+# 18.0.0
+
+## Fixed
+
+- Wayland: On a GNOME Wayland session, global shortcuts are registered through
+  the portal even when CopyQ runs under XWayland (`QT_QPA_PLATFORM=xcb`).
+  Mutter since GNOME 49 does not deliver X11 key grabs while another window
+  is focused, so the show/hide shortcut never fired. The process also
+  registers its portal app id before any other portal call, which
+  xdg-desktop-portal 1.21 requires (`An app id is required`). Set
+  `COPYQ_USE_PORTAL=0` to keep X11 grabs.
+
 # 17.0.0
 
 ## Added

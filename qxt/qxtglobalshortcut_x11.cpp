@@ -61,8 +61,7 @@ Q_LOGGING_CATEGORY(qxtCategory, "copyq.globalshortcut")
 
 bool usePortal()
 {
-    const bool usePortalFromEnv = qgetenv("COPYQ_USE_PORTAL") == "1";
-    return usePortalFromEnv || !X11Info::isPlatformX11();
+    return X11Info::usePortalGlobalShortcuts();
 }
 
 QString sessionName()
