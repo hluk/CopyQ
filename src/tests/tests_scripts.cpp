@@ -1435,6 +1435,10 @@ void CoreTests::statsQObjectLeak()
         QStringLiteral("QObject count grew from %1 to %2 — possible leak")
             .arg(baselineTotal).arg(afterTotal).toUtf8()
     );
+
+    // Leave the preview dock closed. Its visibility is restored from saved
+    // window state, which the per-test cleanup does not delete.
+    RUN("preview" << "false", "true\n");
 }
 
 void CoreTests::statsItemPreview()
@@ -1455,7 +1459,9 @@ void CoreTests::statsItemPreview()
         return statsOutput.split('\n').contains(previewItemLine);
     };
 
-    // Preview disabled — no preview item widget in stats.
+    // Saved window state can restore the dock open. Force it closed, then
+    // confirm the query reports it hidden.
+    QCOMPARE(run(Args("preview") << "false", nullptr, nullptr), 0);
     RUN("preview", "false\n");
     fetchStats();
     QVERIFY2(!statsContainPreviewItem(), statsOutput);
