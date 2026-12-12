@@ -16,7 +16,7 @@ namespace {
 bool isWaylandSession()
 {
     return qgetenv("XDG_SESSION_TYPE") == "wayland"
-        || !qgetenv("WAYLAND_DISPLAY").isEmpty();
+        || !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY");
 }
 
 bool isGnomeDesktop()
