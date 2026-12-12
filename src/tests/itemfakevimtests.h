@@ -22,6 +22,7 @@ private slots:
     void cleanup();
 
     void createItem();
+    void pasteAfterWrappedLine();
 
     void blockSelection();
 
