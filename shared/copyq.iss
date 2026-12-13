@@ -63,6 +63,7 @@ Name: de; MessagesFile: "compiler:Languages\German.isl"
 Name: es; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: it; MessagesFile: "compiler:Languages\Italian.isl"
 Name: ko; MessagesFile: "compiler:Languages\Korean.isl"
+Name: zh; MessagesFile: "{#Source}\shared\Languages\ChineseSimplified.isl"
 
 [CustomMessages]
 en.ProgramFiles=Program Files
@@ -124,6 +125,19 @@ ko.PluginFakeVim=FakeVim 편집기
 ko.PluginSynchronize=항목을 디스크에 동기화
 ko.PluginTags=항목 태그
 ko.PluginPinned=고정된 항목
+
+zh.ProgramFiles=程序文件
+zh.Translations=翻译
+zh.Plugins=插件
+zh.PluginText=带高亮的文本
+zh.PluginImages=图片
+zh.PluginWeb=网页
+zh.PluginNotes=备注
+zh.PluginEncrypted=加密
+zh.PluginFakeVim=FakeVim 编辑器
+zh.PluginSynchronize=将条目同步到磁盘
+zh.PluginTags=条目标记
+zh.PluginPinned=已固定条目
 
 [Types]
 Name: "full"; Description: "{code:GetFullInstallation}"
