@@ -235,17 +235,25 @@ jobs:
           New-Item -ItemType Directory -Force "$HOME\.gnupg" | Out-Null
           gpg --version
 
+      - name: Prepare ARM desktop for tests
+        if: matrix.vcvars_arch == 'arm64'
+        shell: pwsh
+        run: |
+          # windows-11-arm boots with UWP shell windows (WWAHost "Microsoft account",
+          # SearchHost "Search") that block AttachThreadInput() with ERROR_ACCESS_DENIED
+          # and break focus/paste tests.
+          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Win32 { [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int p); [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint p, UIntPtr v, uint f); }'
+          [void][Win32]::AllowSetForegroundWindow(-1)
+          [void][Win32]::SystemParametersInfo(0x2001, 0, [UIntPtr]::Zero, 0x03)
+          Stop-Process -Name WWAHost,SearchHost,SearchApp,StartMenuExperienceHost -Force -ErrorAction SilentlyContinue
+
       - name: Test
         run: |
           if [[ "${{ matrix.vcvars_arch }}" == "arm64" ]]; then
-            # windows-11-arm boots with UWP shell windows (WWAHost "Microsoft account",
-            # SearchHost "Search") that block AttachThreadInput() with ERROR_ACCESS_DENIED
-            # and break focus/paste tests. Clear them once, zero ForegroundLockTimeout,
-            # and only stop a shell host if it reclaims the foreground during tests.
+            # SearchHost is respawned during the run. The runner kills a step's
+            # process tree when the step ends, so this watchdog stays inside Test.
             pwsh -NoProfile -Command - <<'EOF' &
-          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Win32 { [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int p); [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint p, UIntPtr v, uint f); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid); }'
-          [void][Win32]::AllowSetForegroundWindow(-1)
-          [void][Win32]::SystemParametersInfo(0x2001, 0, [UIntPtr]::Zero, 0x03)
+          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Win32 { [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid); }'
           $shellHosts = @('WWAHost', 'SearchHost', 'SearchApp', 'StartMenuExperienceHost')
           Stop-Process -Name $shellHosts -Force -ErrorAction SilentlyContinue
           while ($true) { Start-Sleep 2; $fg = [Win32]::GetForegroundWindow(); $p = [uint32]0; if ($fg -ne [IntPtr]::Zero) { [void][Win32]::GetWindowThreadProcessId($fg, [ref]$p); $proc = Get-Process -Id $p -ErrorAction SilentlyContinue; if ($proc -and $shellHosts -contains $proc.ProcessName) { Stop-Process -Id $p -Force -ErrorAction SilentlyContinue } } }

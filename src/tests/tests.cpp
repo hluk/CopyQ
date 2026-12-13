@@ -456,10 +456,13 @@ public:
 
         m_envBeforeTest = m_env;
 
-        // Remove all configuration files and tab data.
+        // Remove configuration, tab data, and UI state. Window geometry now
+        // lives under statePath(), so the settings wipe alone leaves it to be
+        // restored on the next server start.
         const auto settingsPaths = {
             settingsDirectoryPath(),
-            qEnvironmentVariable("COPYQ_SETTINGS_PATH")
+            qEnvironmentVariable("COPYQ_SETTINGS_PATH"),
+            statePath(),
         };
         for ( const auto &settingsPath : settingsPaths ) {
             Q_ASSERT( !settingsPath.isEmpty() );
@@ -467,6 +470,9 @@ public:
             const QStringList settingsFileFilters(QStringLiteral("copyq*"));
             // Omit using dangerous QDir::removeRecursively().
             for ( const auto &fileName : settingsDir.entryList(settingsFileFilters, QDir::Files) ) {
+                // Leave the migration sentinel in place.
+                if ( fileName == QLatin1String("copyq_migrated") )
+                    continue;
                 const auto path = settingsDir.absoluteFilePath(fileName);
                 QFile settingsFile(path);
                 if ( settingsFile.exists() && !settingsFile.remove() ) {
