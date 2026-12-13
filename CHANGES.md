@@ -1,5 +1,9 @@
 # 18.0.0
 
+## Added
+
+- Windows: The installer is now available in Simplified Chinese.
+
 ## Fixed
 
 - Wayland: On a GNOME Wayland session, global shortcuts are registered through
