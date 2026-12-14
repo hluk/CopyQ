@@ -1455,7 +1455,8 @@ void CoreTests::statsItemPreview()
         return statsOutput.split('\n').contains(previewItemLine);
     };
 
-    // init() removes saved window state, so the dock starts hidden.
+    // Preview disabled — no preview item widget in stats.
+    RUN("preview", "false\n");
     fetchStats();
     QVERIFY2(!statsContainPreviewItem(), statsOutput);
 

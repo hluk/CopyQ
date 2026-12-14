@@ -250,14 +250,9 @@ jobs:
       - name: Test
         run: |
           if [[ "${{ matrix.vcvars_arch }}" == "arm64" ]]; then
-            # SearchHost is respawned during the run. The runner kills a step's
-            # process tree when the step ends, so this watchdog stays inside Test.
-            pwsh -NoProfile -Command - <<'EOF' &
-          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Win32 { [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid); }'
-          $shellHosts = @('WWAHost', 'SearchHost', 'SearchApp', 'StartMenuExperienceHost')
-          Stop-Process -Name $shellHosts -Force -ErrorAction SilentlyContinue
-          while ($true) { Start-Sleep 2; $fg = [Win32]::GetForegroundWindow(); $p = [uint32]0; if ($fg -ne [IntPtr]::Zero) { [void][Win32]::GetWindowThreadProcessId($fg, [ref]$p); $proc = Get-Process -Id $p -ErrorAction SilentlyContinue; if ($proc -and $shellHosts -contains $proc.ProcessName) { Stop-Process -Id $p -Force -ErrorAction SilentlyContinue } } }
-          EOF
+            # Workaround for https://github.com/actions/runner-images/issues/14069
+            # (must stay in this step: the runner kills the process tree on exit)
+            pwsh -NoProfile -Command 'for (;;) { Stop-Process -Name WWAHost,SearchHost,SearchApp,StartMenuExperienceHost -Force -ErrorAction SilentlyContinue; Start-Sleep 2 }' &
             guard_pid=$!
             trap 'kill -9 "$guard_pid" 2>/dev/null || true' EXIT
             sleep 3
