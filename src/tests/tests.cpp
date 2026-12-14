@@ -456,9 +456,7 @@ public:
 
         m_envBeforeTest = m_env;
 
-        // Remove configuration, tab data, and UI state. Window geometry now
-        // lives under statePath(), so the settings wipe alone leaves it to be
-        // restored on the next server start.
+        // Remove configuration, tab data, and UI state.
         const auto settingsPaths = {
             settingsDirectoryPath(),
             qEnvironmentVariable("COPYQ_SETTINGS_PATH"),
