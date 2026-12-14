@@ -197,6 +197,14 @@ struct open_windows_on_current_screen : Config<bool> {
     static Value defaultValue() { return true; }
 };
 
+struct show_window_at_cursor : Config<bool> {
+    static QString name() { return QStringLiteral("show_window_at_cursor"); }
+    static Value defaultValue() { return false; }
+    static const char *description() {
+        return "Show the main window near the mouse cursor instead of its last position";
+    }
+};
+
 struct restore_geometry : Config<bool> {
     static QString name() { return QStringLiteral("restore_geometry"); }
     static Value defaultValue() { return true; }
