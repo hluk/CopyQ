@@ -5,6 +5,7 @@
 #include "common/command.h"
 #include "common/contenttype.h"
 #include "common/display.h"
+#include "common/mimetypes.h"
 #include "gui/fromiconid.h"
 
 #include <QApplication>
@@ -16,8 +17,6 @@
 #include <algorithm>
 
 namespace {
-
-const QLatin1String mimePinned("application/x-copyq-item-pinned");
 
 bool isPinned(const QModelIndex &index)
 {
