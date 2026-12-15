@@ -25,5 +25,7 @@ protected:
 private:
     void onResetButtonClicked();
 
+    QList<QKeySequence> m_resolvedKeySequenceList;
+
     Ui::ShortcutDialog *ui;
 };

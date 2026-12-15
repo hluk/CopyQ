@@ -53,13 +53,25 @@ On **Fedora**, install "copyq" package:
 
     sudo dnf install copyq
 
-On other Linux distributions, you can download the **AppImage** from the
-`Releases page <https://github.com/hluk/CopyQ/releases>`__:
+On other Linux distributions, download the **AppImage** from the
+`Releases page <https://github.com/hluk/CopyQ/releases>`__, then make it
+executable and run it:
 
 .. code-block:: bash
 
     chmod +x CopyQ-*.AppImage
     ./CopyQ-*.AppImage
+
+The AppImage does not add ``copyq`` to ``PATH``; run the downloaded file
+instead.
+
+Because the AppImage is a single standalone file, upgrading or uninstalling it
+only affects the downloaded file. To upgrade it, first exit CopyQ (select
+**Exit** from the tray menu or press ``Ctrl-Q`` in the CopyQ window), then
+download the new AppImage and use it to replace only the specific AppImage file
+you previously downloaded. To uninstall it, exit CopyQ and remove only that
+specific downloaded AppImage file. Neither action removes CopyQ settings or
+clipboard history.
 
 Alternatively, you can use `Flatpak <https://flatpak.org/>`__ to install
 `CopyQ from Flathub <https://flathub.org/apps/com.github.hluk.copyq>`__.

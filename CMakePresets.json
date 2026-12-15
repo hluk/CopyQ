@@ -73,6 +73,13 @@
             }
         },
         {
+            "name": "macOS-14.4-arm64",
+            "inherits": "macOS-13-m1",
+            "cacheVariables": {
+                "CMAKE_OSX_DEPLOYMENT_TARGET": "14.4"
+            }
+        },
+        {
             "name": "Windows",
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/build/copyq/${presetName}",
@@ -118,6 +125,11 @@
             "targets": "install"
         },
         {
+            "name": "macOS-14.4-arm64",
+            "inherits": "macOS-13-m1",
+            "configurePreset": "macOS-14.4-arm64"
+        },
+        {
             "name": "Windows",
             "configurePreset": "Windows",
             "configuration": "Release",
@@ -136,6 +148,10 @@
         {
             "name": "macOS-13-m1",
             "configurePreset": "macOS-13-m1"
+        },
+        {
+            "name": "macOS-14.4-arm64",
+            "configurePreset": "macOS-14.4-arm64"
         }
     ]
 }

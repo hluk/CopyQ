@@ -11,11 +11,15 @@
 
 #include <QApplication>
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDir>
+#include <QGuiApplication>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QStringList>
 #include <QVariant>
+#include <QVariantMap>
 #include <QWidget>
 #include <QFile>
 
@@ -31,6 +35,49 @@
 #include <unistd.h>
 
 namespace {
+
+// Must run before QApplication. The xcb plugin and Qt's own portal
+// registration both talk to the portal during construction; on
+// xdg-desktop-portal >= 1.21 the first call freezes the connection to an
+// empty app id and a later Register() fails with "already associated".
+void registerHostPortalAppId()
+{
+    if (!X11Info::needsHostPortalAppId())
+        return;
+    if (qEnvironmentVariableIsEmpty("DBUS_SESSION_BUS_ADDRESS"))
+        return;
+
+    const QString appId = QGuiApplication::desktopFileName();
+    if (appId.isEmpty())
+        return;
+
+    const auto bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return;
+
+    QDBusMessage message = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.portal.Desktop"),
+        QStringLiteral("/org/freedesktop/portal/desktop"),
+        QStringLiteral("org.freedesktop.host.portal.Registry"),
+        QStringLiteral("Register"));
+    message << appId << QVariantMap();
+
+    const QDBusMessage reply = bus.call(message);
+    if (reply.type() != QDBusMessage::ErrorMessage) {
+        COPYQ_LOG(QStringLiteral("Registered portal app id \"%1\"").arg(appId));
+        return;
+    }
+
+    const QString errorName = reply.errorName();
+    const bool portalMissing =
+        errorName == QLatin1String("org.freedesktop.DBus.Error.ServiceUnknown")
+        || errorName == QLatin1String("org.freedesktop.DBus.Error.NameHasNoOwner")
+        || errorName == QLatin1String("org.freedesktop.DBus.Error.UnknownMethod")
+        || errorName == QLatin1String("org.freedesktop.DBus.Error.UnknownInterface");
+    log(QStringLiteral("Failed to register portal app id \"%1\": %2")
+            .arg(appId, reply.errorMessage()),
+        portalMissing ? LogDebug : LogWarning);
+}
 
 const char *defaultDesktopFileContent =
 R"([Desktop Entry]
@@ -253,6 +300,7 @@ QCoreApplication *X11Platform::createConsoleApplication(int &argc, char **argv)
 
 QApplication *X11Platform::createServerApplication(int &argc, char **argv)
 {
+    registerHostPortalAppId();
 #ifdef COPYQ_WITH_X11
     if (X11Info::isPlatformX11())
         old_xio_errhandler = XSetIOErrorHandler(copyq_xio_errhandler);

@@ -91,6 +91,7 @@ bool testStderr(
         plain("Failed to get QCocoaScreen for NSObject(0x0)"),
         plain("ERROR: Failed to open session mutex: QSystemSemaphore::handle:: ftok failed"),
         plain("Warning: [qt.tlsbackend.ossl] Failed to load libssl/libcrypto."),
+        plain("[qt.gui.icc] fromIccProfile: failed size sanity 1"),
         regex(R"(Window position.* outside any known screen.*)"),
         regex(R"(Populating font family aliases took .* ms. Replace uses of missing font family "Font Awesome.*" with one that exists to avoid this cost.)"),
 
