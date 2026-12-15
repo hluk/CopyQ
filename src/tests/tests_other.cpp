@@ -543,6 +543,35 @@ void CoreTests::nextPreviousTab()
     }
 }
 
+void CoreTests::tabTreeMaximumWidth()
+{
+    const QString shortTab = QStringLiteral("A");
+    const QString longTab = QStringLiteral(
+        "Tab with a very long name that does not fit into a narrow tab tree 0123456789");
+    const QString fullName = QStringLiteral("mouse|CLICK|tab_tree_item|text=%1");
+    const QString elidedName = QStringLiteral("mouse|CLICK|tab_tree_item|toolTip=%1");
+
+    RUN("config" << "tab_tree_maximum_width", "0\n");
+    RUN("config" << "tab_tree" << "true", "true\n");
+    const auto setTabsCommand =
+        QStringLiteral("config('tabs', ['%1','%2'])").arg(shortTab, longTab);
+    RUN(setTabsCommand, shortTab + "\n" + longTab + "\n");
+
+    // No limit by default: full names are shown.
+    KEYS(fullName.arg(longTab));
+    KEYS(fullName.arg(shortTab));
+
+    // Long name is elided and shown in full as a tool tip; short name fits.
+    RUN("config" << "tab_tree_maximum_width" << "60", "60\n");
+    KEYS(elidedName.arg(longTab));
+    KEYS(fullName.arg(shortTab));
+
+    // Removing the limit restores the full name.
+    RUN("config" << "tab_tree_maximum_width" << "0", "0\n");
+    KEYS(fullName.arg(longTab));
+    KEYS(fullName.arg(shortTab));
+}
+
 void CoreTests::itemPreview()
 {
     const auto tab1 = testTab(1);

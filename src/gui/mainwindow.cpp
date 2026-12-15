@@ -3175,6 +3175,7 @@ void MainWindow::loadSettings(QSettings &settings, AppConfig *appConfig)
 
     // tab bar position
     const bool tabTreeEnabled = appConfig->option<Config::tab_tree>();
+    ui->tabWidget->setTabTreeMaximumWidth(appConfig->option<Config::tab_tree_maximum_width>());
     ui->tabWidget->setTreeModeEnabled(tabTreeEnabled);
     ui->tabWidget->setTabItemCountVisible(appConfig->option<Config::show_tab_item_count>());
     for ( auto scrollArea : ui->tabWidget->toolBar()->findChildren<QAbstractScrollArea*>() )

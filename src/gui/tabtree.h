@@ -47,6 +47,13 @@ public:
 
     void adjustSize() override;
 
+    /**
+     * Set maximum width in points (0 for unlimited).
+     *
+     * Tab names are elided in the middle if the tree would be wider.
+     */
+    void setMaximumWidthPoints(int points);
+
     /** Return item with given @a index or nullptr if it doesn't exist. */
     QTreeWidgetItem *findTreeItem(int index) const;
 
@@ -96,4 +103,5 @@ private:
     QTimer m_timerUpdate;
     QList<QTreeWidgetItem*> m_tabs;
     QList<QString> m_collapsedPaths;
+    int m_maximumWidthPoints = 0;
 };

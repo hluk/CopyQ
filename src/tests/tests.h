@@ -217,6 +217,8 @@ private slots:
 
     void nextPreviousTab();
 
+    void tabTreeMaximumWidth();
+
     void itemPreview();
 
     void openAndSavePreferences();

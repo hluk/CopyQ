@@ -164,7 +164,24 @@ public:
 
     void setText(const QString &text)
     {
-        m_label->setText(text);
+        m_text = text;
+        updateLabelText();
+    }
+
+    /// Elides text in the middle if it is wider than @a width (-1 for no limit).
+    void setMaximumTextWidth(int width)
+    {
+        if (m_maximumTextWidth == width)
+            return;
+
+        m_maximumTextWidth = width;
+        updateLabelText();
+    }
+
+    /// Returns width of the (possibly elided) text.
+    int textWidth() const
+    {
+        return m_label->fontMetrics().horizontalAdvance(m_label->text());
     }
 
     void setItemCountLabel(const QString &itemCount)
@@ -201,10 +218,26 @@ protected:
     }
 
 private:
+    void updateLabelText()
+    {
+        if (m_maximumTextWidth < 0) {
+            m_label->setText(m_text);
+            m_label->setToolTip(QString());
+            return;
+        }
+
+        const QString text = m_label->fontMetrics().elidedText(
+            m_text, Qt::ElideMiddle, m_maximumTextWidth);
+        m_label->setText(text);
+        m_label->setToolTip(text == m_text ? QString() : m_text);
+    }
+
     QTreeWidget *m_treeWidget;
     QLabel *m_label;
     QLabel *m_labelItemCount;
     QHBoxLayout *m_layout;
+    QString m_text;
+    int m_maximumTextWidth = -1;
 };
 
 ItemLabel *itemLabel(QTreeWidgetItem *item)
@@ -726,10 +759,66 @@ void TabTree::doUpdateSize()
     if ( verticalScrollBar()->isVisible() && isInside(verticalScrollBar(), this) )
         w += verticalScrollBar()->width();
 
+    // Restore full tab names to get the unrestricted width.
+    for ( QTreeWidgetItemIterator it(this); *it; ++it ) {
+        ItemLabel *label = itemLabel(*it);
+        if (label) {
+            label->setMaximumTextWidth(-1);
+            updateItemSize(*it);
+        }
+    }
+
     resizeColumnToContents(0);
-    w += sizeHintForColumn(0);
+    int columnWidth = sizeHintForColumn(0);
+
+    const int maximumWidth = m_maximumWidthPoints > 0
+        ? pointsToPixels(m_maximumWidthPoints, this) : 0;
+
+    if (maximumWidth > 0 && w + columnWidth > maximumWidth) {
+        // Elide tab names in the middle so items fit the maximum width.
+        // Label size can differ slightly from text width, so repeat few times.
+        const int maximumColumnWidth = qMax(0, maximumWidth - w);
+        for (int pass = 0; pass < 3; ++pass) {
+            bool changed = false;
+            for ( QTreeWidgetItemIterator it(this); *it; ++it ) {
+                QTreeWidgetItem *item = *it;
+                ItemLabel *label = itemLabel(item);
+                if (!label)
+                    continue;
+
+                int level = 0;
+                for (auto parent = item->parent(); parent; parent = parent->parent())
+                    ++level;
+
+                const int itemWidth = level * indentation() + item->sizeHint(0).width();
+                const int excess = itemWidth - maximumColumnWidth;
+                if (excess > 0 && label->textWidth() > 0) {
+                    label->setMaximumTextWidth( qMax(0, label->textWidth() - excess) );
+                    updateItemSize(item);
+                    changed = true;
+                }
+            }
+
+            if (!changed)
+                break;
+        }
+
+        columnWidth = qMin( sizeHintForColumn(0), maximumColumnWidth );
+        setColumnWidth(0, columnWidth);
+    }
+
+    w += columnWidth;
 
     setFixedWidth(w);
+}
+
+void TabTree::setMaximumWidthPoints(int points)
+{
+    if (m_maximumWidthPoints == points)
+        return;
+
+    m_maximumWidthPoints = points;
+    updateSize();
 }
 
 void TabTree::requestTabMenu(QPoint itemPosition, QPoint menuPosition)

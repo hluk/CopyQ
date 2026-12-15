@@ -1,5 +1,10 @@
 # 18.0.0
 
+## Added
+
+- Adds option to limit the width of the tab tree; longer tab names are elided
+  in the middle and shown in full as tool tips (#3747).
+
 ## Fixed
 
 - Wayland: On a GNOME Wayland session, global shortcuts are registered through

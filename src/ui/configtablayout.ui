@@ -142,6 +142,54 @@
              </widget>
             </item>
             <item row="3" column="0">
+             <widget class="QLabel" name="labelTabTreeMaximumWidth">
+              <property name="text">
+               <string>Tab tree ma&amp;ximum width:</string>
+              </property>
+              <property name="buddy">
+               <cstring>spinBoxTabTreeMaximumWidth</cstring>
+              </property>
+             </widget>
+            </item>
+            <item row="3" column="1">
+             <layout class="QHBoxLayout" name="horizontalLayoutTabTreeMaximumWidth">
+              <item>
+               <widget class="QSpinBox" name="spinBoxTabTreeMaximumWidth">
+                <property name="toolTip">
+                 <string>Maximum width of tab tree in points.
+
+Longer tab names are shortened in the middle and the full name is shown as a tool tip.</string>
+                </property>
+                <property name="specialValueText">
+                 <string>No limit</string>
+                </property>
+                <property name="suffix">
+                 <string> pt</string>
+                </property>
+                <property name="maximum">
+                 <number>10000</number>
+                </property>
+                <property name="singleStep">
+                 <number>10</number>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <spacer name="horizontalSpacerTabTreeMaximumWidth">
+                <property name="orientation">
+                 <enum>Qt::Horizontal</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>40</width>
+                  <height>20</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
+             </layout>
+            </item>
+            <item row="4" column="0">
              <widget class="QLabel" name="label_30">
               <property name="text">
                <string>&amp;Focused transparency:</string>
@@ -151,7 +199,7 @@
               </property>
              </widget>
             </item>
-            <item row="3" column="1">
+            <item row="4" column="1">
              <layout class="QHBoxLayout" name="horizontalLayout_12">
               <item>
                <widget class="QSpinBox" name="spinBoxTransparencyFocused">
@@ -183,7 +231,7 @@ Note: This is not supported on all systems.</string>
               </item>
              </layout>
             </item>
-            <item row="4" column="0">
+            <item row="5" column="0">
              <widget class="QLabel" name="label_29">
               <property name="text">
                <string>&amp;Unfocused transparency:</string>
@@ -193,7 +241,7 @@ Note: This is not supported on all systems.</string>
               </property>
              </widget>
             </item>
-            <item row="4" column="1">
+            <item row="5" column="1">
              <layout class="QHBoxLayout" name="horizontalLayout">
               <item>
                <widget class="QSpinBox" name="spinBoxTransparencyUnfocused">

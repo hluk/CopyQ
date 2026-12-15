@@ -14,6 +14,7 @@ class QSettings;
 class QStackedWidget;
 class QToolBar;
 class TabsWidgetInterface;
+class TabTree;
 
 class TabWidget final : public QWidget
 {
@@ -76,6 +77,7 @@ public:
     void previousTab();
     void setTabBarHidden(bool hidden);
     void setTreeModeEnabled(bool enabled);
+    void setTabTreeMaximumWidth(int points);
     void setTabItemCount(const QString &tabName, int itemCount);
 
     void setTabsOrder(const QStringList &tabs);
@@ -115,6 +117,8 @@ private:
     QToolBar *m_toolBarCurrent;
     TabsWidgetInterface *m_tabs = nullptr;
     QTabBar *m_tabBar = nullptr;
+    TabTree *m_tabTree = nullptr;
+    int m_tabTreeMaximumWidth = 0;
     QStackedWidget *m_stackedWidget;
     bool m_hideTabBar;
 

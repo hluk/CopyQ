@@ -252,6 +252,15 @@ struct tab_tree : Config<bool> {
     static QString name() { return QStringLiteral("tab_tree"); }
 };
 
+struct tab_tree_maximum_width : Config<int> {
+    static QString name() { return QStringLiteral("tab_tree_maximum_width"); }
+    static Value defaultValue() { return 0; }
+    static const char *description() {
+        return "Maximum width of tab tree in points (0 for unlimited);"
+               " longer tab names are elided in the middle";
+    }
+};
+
 struct show_tab_item_count : Config<bool> {
     static QString name() { return QStringLiteral("show_tab_item_count"); }
 };

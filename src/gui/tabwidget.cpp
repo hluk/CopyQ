@@ -291,6 +291,13 @@ void TabWidget::setTreeModeEnabled(bool enabled)
     setTreeModeEnabled(enabled, this->tabs());
 }
 
+void TabWidget::setTabTreeMaximumWidth(int points)
+{
+    m_tabTreeMaximumWidth = points;
+    if (m_tabTree)
+        m_tabTree->setMaximumWidthPoints(points);
+}
+
 void TabWidget::setTabItemCount(const QString &tabName, int itemCount)
 {
     QWidget *w = m_stackedWidget->widget(tabIndex(tabName));
@@ -422,6 +429,7 @@ void TabWidget::createTabBar()
     delete m_tabs;
     m_tabs = tabBar;
     m_tabBar = tabBar;
+    m_tabTree = nullptr;
 
     m_toolBarCurrent = m_toolBar;
     m_toolBarCurrent->addWidget(tabBar);
@@ -443,9 +451,12 @@ void TabWidget::createTabTree()
     connect( tabTree, &QTreeWidget::itemClicked,
              this, &TabWidget::onTreeItemClicked );
 
+    tabTree->setMaximumWidthPoints(m_tabTreeMaximumWidth);
+
     delete m_tabs;
     m_tabs = tabTree;
     m_tabBar = nullptr;
+    m_tabTree = tabTree;
 
     m_toolBarCurrent = m_toolBarTree;
     m_toolBarCurrent->addWidget(tabTree);
