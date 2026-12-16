@@ -91,6 +91,7 @@ private:
     void doUpdateSize();
 
     bool handleResizeEvent(QObject *object, QEvent *event);
+    int resizeDirection() const;
     bool isResizeEdge(const QMouseEvent *event) const;
     int resizeWidth(const QMouseEvent *event) const;
     void saveWidthCap() const;

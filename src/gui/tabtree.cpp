@@ -13,11 +13,13 @@
 #include <QApplication>
 #include <QLabel>
 #include <QList>
+#include <QMainWindow>
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QScrollBar>
 #include <QStyle>
 #include <QHBoxLayout>
+#include <QToolBar>
 #include <QTreeWidgetItemIterator>
 
 namespace {
@@ -725,18 +727,41 @@ void TabTree::dropEvent(QDropEvent *event)
     }
 }
 
+int TabTree::resizeDirection() const
+{
+    auto toolBar = qobject_cast<QToolBar*>(parentWidget());
+    if (!toolBar || toolBar->isFloating())
+        return 0;
+
+    auto mainWindow = qobject_cast<QMainWindow*>(toolBar->window());
+    if (!mainWindow)
+        return 0;
+
+    switch (mainWindow->toolBarArea(toolBar)) {
+    case Qt::LeftToolBarArea:
+        return 1;
+    case Qt::RightToolBarArea:
+        return -1;
+    default:
+        return 0;
+    }
+}
+
 bool TabTree::isResizeEdge(const QMouseEvent *event) const
 {
-    const QPoint edge(isLeftToRight() ? width() - 1 : 0, 0);
+    const int direction = resizeDirection();
+    if (direction == 0)
+        return false;
+
+    const QPoint edge(direction > 0 ? width() - 1 : 0, 0);
     const qreal edgeX = mapToGlobal(edge).x();
     return qAbs(event->globalPosition().x() - edgeX) <= resizeAreaWidth;
 }
 
 int TabTree::resizeWidth(const QMouseEvent *event) const
 {
-    const qreal direction = isLeftToRight() ? 1.0 : -1.0;
     const qreal width = m_resizeStartWidth
-        + direction * (event->globalPosition().x() - m_resizeStartX);
+        + resizeDirection() * (event->globalPosition().x() - m_resizeStartX);
     return qMax(minimumTabTreeWidth, qRound(width));
 }
 

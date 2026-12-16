@@ -42,7 +42,7 @@ void CoreTests::tabTreeDragResize()
         "callPlugin('itemtests', 'widgetPropertyContains', 'tab_tree_item',"
         " 'toolTip', '%1')").arg(tabName);
 
-    RUN("print(callPlugin('itemtests', 'dragWidgetRightEdge', 'tab_tree', 120))", "true");
+    RUN("print(callPlugin('itemtests', 'dragWidgetEdge', 'tab_tree', 120))", "true");
     WAIT_ON_OUTPUT(QStringLiteral("print(%1 <= 120)").arg(widthExpression), "true");
     WAIT_ON_OUTPUT(counterVisibleCommand, "true");
     WAIT_ON_OUTPUT(QStringLiteral("print(%1)").arg(elidedTextExpression), "true");
@@ -57,7 +57,7 @@ void CoreTests::tabTreeDragResize()
     WAIT_ON_OUTPUT(QStringLiteral("print(%1)").arg(elidedTextExpression), "true");
     WAIT_ON_OUTPUT(QStringLiteral("print(%1)").arg(toolTipExpression), "true");
 
-    RUN("print(callPlugin('itemtests', 'dragWidgetRightEdge', 'tab_tree', 1000))", "true");
+    RUN("print(callPlugin('itemtests', 'dragWidgetEdge', 'tab_tree', 1000))", "true");
     WAIT_ON_OUTPUT(QStringLiteral("print(%1 > 120)").arg(widthExpression), "true");
     WAIT_ON_OUTPUT(QStringLiteral("print(!%1)").arg(elidedTextExpression), "true");
     WAIT_ON_OUTPUT(QStringLiteral("print(!%1)").arg(toolTipExpression), "true");
@@ -65,11 +65,11 @@ void CoreTests::tabTreeDragResize()
         "settings('tab_tree_test_natural_width', %1);"
         "print(settings('tab_tree_test_natural_width') > 120)").arg(widthExpression), "true");
 
-    RUN("print(callPlugin('itemtests', 'dragWidgetRightEdge', 'tab_tree', 120))", "true");
+    RUN("print(callPlugin('itemtests', 'dragWidgetEdge', 'tab_tree', 120))", "true");
     WAIT_ON_OUTPUT(QStringLiteral("print(%1 <= 120)").arg(widthExpression), "true");
     RUN(QStringLiteral(
         "settings('tab_tree_test_wide_width', settings('tab_tree_test_natural_width') + 20);"
-        "print(callPlugin('itemtests', 'dragWidgetRightEdge', 'tab_tree',"
+        "print(callPlugin('itemtests', 'dragWidgetEdge', 'tab_tree',"
         " settings('tab_tree_test_wide_width')))"), "true");
     WAIT_ON_OUTPUT(QStringLiteral("print(!%1)").arg(elidedTextExpression), "true");
 
@@ -79,6 +79,27 @@ void CoreTests::tabTreeDragResize()
     WAIT_ON_OUTPUT(QStringLiteral(
         "print(%1 > settings('tab_tree_test_wide_width'))").arg(widthExpression), "true");
     WAIT_ON_OUTPUT(counterVisibleCommand, "true");
+    RUN(QStringLiteral(
+        "settings('tab_tree_test_current_natural_width', %1);"
+        "print(settings('tab_tree_test_current_natural_width') > 120)").arg(widthExpression), "true");
+
+    RUN("print(callPlugin('itemtests', 'moveTabTreeToolBar', 'right'))", "true");
+    RUN("print(callPlugin('itemtests', 'dragWidgetEdge', 'tab_tree', 120))", "true");
+    WAIT_ON_OUTPUT(QStringLiteral("print(%1 > 120)").arg(widthExpression), "true");
+    RUN("print(callPlugin('itemtests', 'dragWidgetEdge', 'tab_tree', 120, 'left'))", "true");
+    WAIT_ON_OUTPUT(QStringLiteral("print(%1 <= 120)").arg(widthExpression), "true");
+    WAIT_ON_OUTPUT(QStringLiteral("print(%1)").arg(elidedTextExpression), "true");
+
+    RUN("print(callPlugin('itemtests', 'moveTabTreeToolBar', 'top'))", "true");
+    RUN("print(callPlugin('itemtests', 'dragWidgetEdge', 'tab_tree', 1000))", "true");
+    WAIT_ON_OUTPUT(QStringLiteral("print(%1 <= 120)").arg(widthExpression), "true");
+
+    RUN("print(callPlugin('itemtests', 'moveTabTreeToolBar', 'left'))", "true");
+    RUN(QStringLiteral(
+        "print(callPlugin('itemtests', 'dragWidgetEdge', 'tab_tree',"
+        " settings('tab_tree_test_current_natural_width') + 20))"), "true");
+    WAIT_ON_OUTPUT(QStringLiteral("print(%1 > 120)").arg(widthExpression), "true");
+    WAIT_ON_OUTPUT(QStringLiteral("print(!%1)").arg(elidedTextExpression), "true");
 }
 
 void CoreTests::dragNDropItemOrder()

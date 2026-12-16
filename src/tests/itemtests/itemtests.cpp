@@ -9,6 +9,7 @@
 #include <QDrag>
 #include <QItemSelectionModel>
 #include <QLoggingCategory>
+#include <QMainWindow>
 #include <QMenu>
 #include <QRegularExpression>
 #include <QScreen>
@@ -548,9 +549,10 @@ QVariant ItemTestsLoader::scriptCallback(const QVariantList &arguments)
         return false;
     }
 
-    if (cmd == "dragWidgetRightEdge") {
+    if (cmd == "dragWidgetEdge") {
         const QString objectName = arguments.value(1).toString();
         const int targetWidth = arguments.value(2).toInt();
+        const bool leftEdge = arguments.value(3).toString() == QLatin1String("left");
         for (auto window : QApplication::topLevelWidgets()) {
             for (auto widget : window->findChildren<QWidget*>()) {
                 if (!widget->isVisible() || widget->objectName() != objectName)
@@ -561,14 +563,46 @@ QVariant ItemTestsLoader::scriptCallback(const QVariantList &arguments)
                     target = scrollArea->viewport();
 
                 const QPoint globalStart = widget->mapToGlobal(
-                    QPoint(widget->width() - 1, widget->height() / 2));
+                    QPoint(leftEdge ? 0 : widget->width() - 1, widget->height() / 2));
                 const QPoint start = target->mapFromGlobal(globalStart);
-                const QPoint end = start + QPoint(targetWidth - widget->width(), 0);
+                int widthChange = targetWidth - widget->width();
+                if (leftEdge)
+                    widthChange = -widthChange;
+                const QPoint end = start + QPoint(widthChange, 0);
                 QTest::mousePress(target, Qt::LeftButton, {}, start);
                 QTest::mouseMove(target, end);
                 QTest::mouseRelease(target, Qt::LeftButton, {}, end);
                 return true;
             }
+        }
+        return false;
+    }
+
+    if (cmd == "moveTabTreeToolBar") {
+        const QString areaName = arguments.value(1).toString();
+        Qt::ToolBarArea area;
+        if (areaName == QLatin1String("left"))
+            area = Qt::LeftToolBarArea;
+        else if (areaName == QLatin1String("right"))
+            area = Qt::RightToolBarArea;
+        else if (areaName == QLatin1String("top"))
+            area = Qt::TopToolBarArea;
+        else if (areaName == QLatin1String("bottom"))
+            area = Qt::BottomToolBarArea;
+        else
+            return false;
+
+        for (auto window : QApplication::topLevelWidgets()) {
+            auto mainWindow = qobject_cast<QMainWindow*>(window);
+            if (!mainWindow || window->objectName() != QLatin1String("MainWindow"))
+                continue;
+
+            const auto toolBar = window->findChild<QToolBar*>(QStringLiteral("toolBarTabTree"));
+            if (!toolBar)
+                return false;
+
+            mainWindow->addToolBar(area, toolBar);
+            return mainWindow->toolBarArea(toolBar) == area;
         }
         return false;
     }
