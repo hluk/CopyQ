@@ -30,7 +30,7 @@ void CoreTests::tabTreeDragResize()
     RUN("tab" << tabName << "add" << "SYNTHETIC_ITEM_1" << "SYNTHETIC_ITEM_2", "");
 
     const auto widthExpression = QStringLiteral(
-        "callPlugin('itemtests', 'widgetWidth', 'tab_tree')");
+        "callPlugin('itemtests', 'widgetProperty', 'tab_tree', 'width')");
     const auto dragHandleToWidthCommand = [&widthExpression](
         const QString &targetWidthExpression, bool inverted = false)
     {
@@ -43,16 +43,16 @@ void CoreTests::tabTreeDragResize()
 
     WAIT_ON_OUTPUT(QStringLiteral("print(%1 > 120)").arg(widthExpression), "true");
     WAIT_ON_OUTPUT(
-        "print(callPlugin('itemtests', 'widgetVisible', 'tab_tree_resize_handle'))", "true");
+        "print(callPlugin('itemtests', 'widgetProperty', 'tab_tree_resize_handle', 'visible'))", "true");
 
     const auto counterVisibleCommand = QStringLiteral(
         "print(callPlugin('itemtests', 'widgetFullyVisible', 'tab_item_counter', 'text', '2'))");
     const auto elidedTextExpression = QStringLiteral(
-        "callPlugin('itemtests', 'widgetPropertyContains', 'tab_tree_item',"
-        " 'text', String.fromCharCode(0x2026))");
+        "String(callPlugin('itemtests', 'widgetProperty', 'tab_tree_item', 'text'))"
+        ".indexOf(String.fromCharCode(0x2026)) != -1");
     const auto toolTipExpression = QStringLiteral(
-        "callPlugin('itemtests', 'widgetPropertyContains', 'tab_tree_item',"
-        " 'toolTip', '%1')").arg(tabName);
+        "String(callPlugin('itemtests', 'widgetProperty', 'tab_tree_item', 'toolTip'))"
+        ".indexOf('%1') != -1").arg(tabName);
 
     RUN(dragHandleToWidthCommand(QStringLiteral("120")), "true");
     WAIT_ON_OUTPUT(QStringLiteral("print(%1 <= 120)").arg(widthExpression), "true");
@@ -93,18 +93,18 @@ void CoreTests::tabTreeDragResize()
         "settings('tab_tree_test_current_natural_width', %1);"
         "print(settings('tab_tree_test_current_natural_width') > 120)").arg(widthExpression), "true");
 
-    RUN("print(callPlugin('itemtests', 'moveTabTreeToolBar', 'right'))", "true");
+    RUN("print(callPlugin('itemtests', 'moveToolBar', 'toolBarTabTree', 'right'))", "true");
     RUN(dragHandleToWidthCommand(QStringLiteral("120"), true), "true");
     WAIT_ON_OUTPUT(QStringLiteral("print(%1 <= 120)").arg(widthExpression), "true");
     WAIT_ON_OUTPUT(QStringLiteral("print(%1)").arg(elidedTextExpression), "true");
 
-    RUN("print(callPlugin('itemtests', 'moveTabTreeToolBar', 'top'))", "true");
+    RUN("print(callPlugin('itemtests', 'moveToolBar', 'toolBarTabTree', 'top'))", "true");
     WAIT_ON_OUTPUT(
-        "print(!callPlugin('itemtests', 'widgetVisible', 'tab_tree_resize_handle'))", "true");
+        "print(!callPlugin('itemtests', 'widgetProperty', 'tab_tree_resize_handle', 'visible'))", "true");
 
-    RUN("print(callPlugin('itemtests', 'moveTabTreeToolBar', 'left'))", "true");
+    RUN("print(callPlugin('itemtests', 'moveToolBar', 'toolBarTabTree', 'left'))", "true");
     WAIT_ON_OUTPUT(
-        "print(callPlugin('itemtests', 'widgetVisible', 'tab_tree_resize_handle'))", "true");
+        "print(callPlugin('itemtests', 'widgetProperty', 'tab_tree_resize_handle', 'visible'))", "true");
     RUN(dragHandleToWidthCommand(
             QStringLiteral("settings('tab_tree_test_current_natural_width') + 20")), "true");
     WAIT_ON_OUTPUT(QStringLiteral("print(%1 > 120)").arg(widthExpression), "true");

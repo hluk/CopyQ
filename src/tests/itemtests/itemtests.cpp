@@ -24,6 +24,39 @@ namespace {
 Q_DECLARE_LOGGING_CATEGORY(plugin)
 Q_LOGGING_CATEGORY(plugin, "copyq.keys")
 
+QList<QWidget*> findWidgets(const QString &objectName)
+{
+    QList<QWidget*> widgets;
+    for (auto window : QApplication::topLevelWidgets()) {
+        if (window->objectName() == objectName)
+            widgets.append(window);
+        widgets.append(window->findChildren<QWidget*>(objectName));
+    }
+    return widgets;
+}
+
+QWidget *findWidget(const QString &objectName)
+{
+    const auto widgets = findWidgets(objectName);
+    return widgets.isEmpty() ? nullptr : widgets.constFirst();
+}
+
+QList<QWidget*> findVisibleWidgets(const QString &objectName)
+{
+    QList<QWidget*> visibleWidgets;
+    for (auto widget : findWidgets(objectName)) {
+        if (widget->isVisible())
+            visibleWidgets.append(widget);
+    }
+    return visibleWidgets;
+}
+
+QWidget *findVisibleWidget(const QString &objectName)
+{
+    const auto widgets = findVisibleWidgets(objectName);
+    return widgets.isEmpty() ? nullptr : widgets.constFirst();
+}
+
 /// Selected items texts for item views: {item1}{item2}...
 QString selectedItemsTexts(QWidget *widget)
 {
@@ -523,64 +556,31 @@ QVariant ItemTestsLoader::scriptCallback(const QVariantList &arguments)
         return {};
     }
 
-    if (cmd == "widgetWidth") {
-        const QString objectName = arguments.value(1).toString();
-        for (auto window : QApplication::topLevelWidgets()) {
-            for (auto widget : window->findChildren<QWidget*>()) {
-                if (widget->isVisible() && widget->objectName() == objectName)
-                    return widget->width();
-            }
-        }
-        return -1;
-    }
-
-    if (cmd == "widgetPropertyContains") {
+    if (cmd == "widgetProperty") {
         const QString objectName = arguments.value(1).toString();
         const QByteArray propertyName = arguments.value(2).toString().toUtf8();
-        const QString value = arguments.value(3).toString();
-        for (auto window : QApplication::topLevelWidgets()) {
-            for (auto widget : window->findChildren<QWidget*>()) {
-                if (widget->isVisible() && widget->objectName() == objectName
-                    && widget->property(propertyName).toString().contains(value)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        const auto widget = findWidget(objectName);
+        return widget ? widget->property(propertyName) : QVariant();
     }
 
     if (cmd == "dragWidget") {
         const QString objectName = arguments.value(1).toString();
         const int xDistance = arguments.value(2).toInt();
-        for (auto window : QApplication::topLevelWidgets()) {
-            for (auto widget : window->findChildren<QWidget*>()) {
-                if (!widget->isVisible() || widget->objectName() != objectName)
-                    continue;
+        const auto widget = findVisibleWidget(objectName);
+        if (!widget)
+            return false;
 
-                const QPoint start = widget->rect().center();
-                const QPoint end = start + QPoint(xDistance, 0);
-                QTest::mousePress(widget, Qt::LeftButton, {}, start);
-                QTest::mouseMove(widget, end);
-                QTest::mouseRelease(widget, Qt::LeftButton, {}, end);
-                return true;
-            }
-        }
-        return false;
+        const QPoint start = widget->rect().center();
+        const QPoint end = start + QPoint(xDistance, 0);
+        QTest::mousePress(widget, Qt::LeftButton, {}, start);
+        QTest::mouseMove(widget, end);
+        QTest::mouseRelease(widget, Qt::LeftButton, {}, end);
+        return true;
     }
 
-    if (cmd == "widgetVisible") {
+    if (cmd == "moveToolBar") {
         const QString objectName = arguments.value(1).toString();
-        for (auto window : QApplication::topLevelWidgets()) {
-            for (auto widget : window->findChildren<QWidget*>()) {
-                if (widget->objectName() == objectName)
-                    return widget->isVisible();
-            }
-        }
-        return false;
-    }
-
-    if (cmd == "moveTabTreeToolBar") {
-        const QString areaName = arguments.value(1).toString();
+        const QString areaName = arguments.value(2).toString();
         Qt::ToolBarArea area;
         if (areaName == QLatin1String("left"))
             area = Qt::LeftToolBarArea;
@@ -593,49 +593,44 @@ QVariant ItemTestsLoader::scriptCallback(const QVariantList &arguments)
         else
             return false;
 
-        for (auto window : QApplication::topLevelWidgets()) {
-            auto mainWindow = qobject_cast<QMainWindow*>(window);
-            if (!mainWindow || window->objectName() != QLatin1String("MainWindow"))
-                continue;
+        const auto toolBar = qobject_cast<QToolBar*>(findWidget(objectName));
+        if (!toolBar)
+            return false;
 
-            const auto toolBar = window->findChild<QToolBar*>(QStringLiteral("toolBarTabTree"));
-            if (!toolBar)
-                return false;
+        const auto mainWindow = qobject_cast<QMainWindow*>(toolBar->window());
+        if (!mainWindow)
+            return false;
 
-            mainWindow->addToolBar(area, toolBar);
-            return mainWindow->toolBarArea(toolBar) == area;
-        }
-        return false;
+        mainWindow->addToolBar(area, toolBar);
+        return mainWindow->toolBarArea(toolBar) == area;
     }
 
     if (cmd == "widgetFullyVisible") {
         const QString objectName = arguments.value(1).toString();
         const QByteArray propertyName = arguments.value(2).toString().toUtf8();
         const QString value = arguments.value(3).toString();
-        for (auto window : QApplication::topLevelWidgets()) {
-            for (auto widget : window->findChildren<QWidget*>()) {
-                if (!widget->isVisible() || widget->objectName() != objectName
-                    || !widget->property(propertyName).toString().contains(value)) {
-                    continue;
-                }
-
-                if (widget->width() < widget->sizeHint().width())
-                    return false;
-
-                QWidget *viewport = nullptr;
-                for (auto parent = widget->parentWidget(); parent; parent = parent->parentWidget()) {
-                    if (auto scrollArea = qobject_cast<QAbstractScrollArea*>(parent)) {
-                        viewport = scrollArea->viewport();
-                        break;
-                    }
-                }
-                if (!viewport)
-                    return false;
-
-                const QRect widgetRect(widget->mapToGlobal(QPoint(0, 0)), widget->size());
-                const QRect viewportRect(viewport->mapToGlobal(QPoint(0, 0)), viewport->size());
-                return viewportRect.contains(widgetRect);
+        for (auto widget : findVisibleWidgets(objectName)) {
+            if (!propertyName.isEmpty()
+                && !widget->property(propertyName).toString().contains(value)) {
+                continue;
             }
+
+            if (widget->width() < widget->sizeHint().width())
+                return false;
+
+            QWidget *viewport = nullptr;
+            for (auto parent = widget->parentWidget(); parent; parent = parent->parentWidget()) {
+                if (auto scrollArea = qobject_cast<QAbstractScrollArea*>(parent)) {
+                    viewport = scrollArea->viewport();
+                    break;
+                }
+            }
+            if (!viewport)
+                return false;
+
+            const QRect widgetRect(widget->mapToGlobal(QPoint(0, 0)), widget->size());
+            const QRect viewportRect(viewport->mapToGlobal(QPoint(0, 0)), viewport->size());
+            return viewportRect.contains(widgetRect);
         }
         return false;
     }
