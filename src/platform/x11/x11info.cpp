@@ -80,6 +80,19 @@ bool X11Info::needsHostPortalAppId()
     return platform.isEmpty() || platform == "wayland";
 }
 
+bool X11Info::isGnomeXWayland()
+{
+    if ( qgetenv("XAUTHORITY").contains("mutter-Xwayland") )
+        return true;
+
+    // Flatpak replaces XAUTHORITY with its own path inside the sandbox.
+    // DISPLAY is only set if the app has access to the X11 socket.
+    return qEnvironmentVariableIsSet("FLATPAK_ID")
+        && !qEnvironmentVariableIsEmpty("DISPLAY")
+        && isWaylandSession()
+        && isGnomeDesktop();
+}
+
 Display *X11Info::display()
 {
 #ifndef COPYQ_WITH_X11
