@@ -549,30 +549,31 @@ QVariant ItemTestsLoader::scriptCallback(const QVariantList &arguments)
         return false;
     }
 
-    if (cmd == "dragWidgetEdge") {
+    if (cmd == "dragWidget") {
         const QString objectName = arguments.value(1).toString();
-        const int targetWidth = arguments.value(2).toInt();
-        const bool leftEdge = arguments.value(3).toString() == QLatin1String("left");
+        const int xDistance = arguments.value(2).toInt();
         for (auto window : QApplication::topLevelWidgets()) {
             for (auto widget : window->findChildren<QWidget*>()) {
                 if (!widget->isVisible() || widget->objectName() != objectName)
                     continue;
 
-                QWidget *target = widget;
-                if (auto scrollArea = qobject_cast<QAbstractScrollArea*>(widget))
-                    target = scrollArea->viewport();
-
-                const QPoint globalStart = widget->mapToGlobal(
-                    QPoint(leftEdge ? 0 : widget->width() - 1, widget->height() / 2));
-                const QPoint start = target->mapFromGlobal(globalStart);
-                int widthChange = targetWidth - widget->width();
-                if (leftEdge)
-                    widthChange = -widthChange;
-                const QPoint end = start + QPoint(widthChange, 0);
-                QTest::mousePress(target, Qt::LeftButton, {}, start);
-                QTest::mouseMove(target, end);
-                QTest::mouseRelease(target, Qt::LeftButton, {}, end);
+                const QPoint start = widget->rect().center();
+                const QPoint end = start + QPoint(xDistance, 0);
+                QTest::mousePress(widget, Qt::LeftButton, {}, start);
+                QTest::mouseMove(widget, end);
+                QTest::mouseRelease(widget, Qt::LeftButton, {}, end);
                 return true;
+            }
+        }
+        return false;
+    }
+
+    if (cmd == "widgetVisible") {
+        const QString objectName = arguments.value(1).toString();
+        for (auto window : QApplication::topLevelWidgets()) {
+            for (auto widget : window->findChildren<QWidget*>()) {
+                if (widget->objectName() == objectName)
+                    return widget->isVisible();
             }
         }
         return false;

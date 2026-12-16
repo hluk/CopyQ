@@ -16,6 +16,7 @@
 #include <QMainWindow>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QResizeEvent>
 #include <QScrollBar>
 #include <QStyle>
 #include <QHBoxLayout>
@@ -29,7 +30,7 @@ enum {
     DataItemCount
 };
 
-constexpr int resizeAreaWidth = 8;
+constexpr int resizeHandleWidth = 8;
 constexpr int minimumTabTreeWidth = 32;
 constexpr auto widthCapStateOption = "Options/MainWindow_tab_tree_width_cap";
 
@@ -301,9 +302,69 @@ bool isInside(QWidget *child, QWidget *parent)
 
 } // namespace
 
+class TabTreeResizeHandle final : public QWidget
+{
+public:
+    explicit TabTreeResizeHandle(TabTree *tree)
+        : QWidget(tree)
+        , m_tree(tree)
+    {
+        setObjectName(QStringLiteral("tab_tree_resize_handle"));
+        setFixedWidth(resizeHandleWidth);
+        setCursor(Qt::SplitHCursor);
+        hide();
+    }
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton) {
+            QWidget::mousePressEvent(event);
+            return;
+        }
+
+        m_dragging = true;
+        m_dragStartWidth = m_tree->width();
+        m_dragStartX = event->globalPosition().x();
+        event->accept();
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        if (!m_dragging) {
+            QWidget::mouseMoveEvent(event);
+            return;
+        }
+
+        m_tree->updateResize(
+            m_dragStartWidth, event->globalPosition().x() - m_dragStartX);
+        event->accept();
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (!m_dragging || event->button() != Qt::LeftButton) {
+            QWidget::mouseReleaseEvent(event);
+            return;
+        }
+
+        m_dragging = false;
+        m_tree->endResize();
+        event->accept();
+    }
+
+private:
+    TabTree *m_tree;
+    int m_dragStartWidth = 0;
+    qreal m_dragStartX = 0;
+    bool m_dragging = false;
+};
+
 TabTree::TabTree(QWidget *parent)
     : QTreeWidget(parent)
 {
+    m_resizeHandle = new TabTreeResizeHandle(this);
+
     connect( this, &QTreeWidget::currentItemChanged,
              this, &TabTree::onCurrentItemChanged );
 
@@ -325,9 +386,6 @@ TabTree::TabTree(QWidget *parent)
     verticalScrollBar()->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Ignored);
 
     verticalScrollBar()->installEventFilter(this);
-    viewport()->installEventFilter(this);
-    viewport()->setMouseTracking(true);
-    verticalScrollBar()->setMouseTracking(true);
     m_widthCap = qMax(0, geometryOptionValue(QString::fromLatin1(widthCapStateOption)).toInt());
 
     connect( this, &QTreeWidget::itemCollapsed, this, &TabTree::updateSize );
@@ -747,22 +805,61 @@ int TabTree::resizeDirection() const
     }
 }
 
-bool TabTree::isResizeEdge(const QMouseEvent *event) const
+void TabTree::updateResize(int startWidth, qreal dragDistance)
 {
     const int direction = resizeDirection();
     if (direction == 0)
-        return false;
+        return;
 
-    const QPoint edge(direction > 0 ? width() - 1 : 0, 0);
-    const qreal edgeX = mapToGlobal(edge).x();
-    return qAbs(event->globalPosition().x() - edgeX) <= resizeAreaWidth;
+    const int targetWidth = qMax(
+        minimumTabTreeWidth, qRound(startWidth + direction * dragDistance));
+    const int widthCap = targetWidth >= m_naturalWidth ? 0 : targetWidth;
+    if (widthCap != m_widthCap) {
+        m_widthCap = widthCap;
+        updateSize();
+    }
 }
 
-int TabTree::resizeWidth(const QMouseEvent *event) const
+void TabTree::endResize()
 {
-    const qreal width = m_resizeStartWidth
-        + resizeDirection() * (event->globalPosition().x() - m_resizeStartX);
-    return qMax(minimumTabTreeWidth, qRound(width));
+    saveWidthCap();
+}
+
+void TabTree::updateResizeHandle()
+{
+    const int direction = resizeDirection();
+    if (direction == 0) {
+        m_resizeHandle->hide();
+        return;
+    }
+
+    const int x = direction > 0 ? width() - resizeHandleWidth : 0;
+    m_resizeHandle->setGeometry(x, 0, resizeHandleWidth, height());
+    m_resizeHandle->show();
+    m_resizeHandle->raise();
+}
+
+void TabTree::updateResizeToolBar()
+{
+    auto toolBar = qobject_cast<QToolBar*>(parentWidget());
+    if (m_resizeToolBar != toolBar) {
+        if (m_resizeToolBar) {
+            m_resizeToolBar->removeEventFilter(this);
+            disconnect(m_resizeToolBar, nullptr, this, nullptr);
+        }
+
+        m_resizeToolBar = toolBar;
+
+        if (m_resizeToolBar) {
+            m_resizeToolBar->installEventFilter(this);
+            connect( m_resizeToolBar, &QToolBar::topLevelChanged,
+                     this, [this](bool) { updateResizeHandle(); } );
+            connect( m_resizeToolBar, &QToolBar::orientationChanged,
+                     this, [this](Qt::Orientation) { updateResizeHandle(); } );
+        }
+    }
+
+    updateResizeHandle();
 }
 
 void TabTree::saveWidthCap() const
@@ -770,66 +867,20 @@ void TabTree::saveWidthCap() const
     setGeometryOptionValue(QString::fromLatin1(widthCapStateOption), m_widthCap);
 }
 
-bool TabTree::handleResizeEvent(QObject *object, QEvent *event)
+bool TabTree::event(QEvent *event)
 {
-    if (object != viewport() && object != verticalScrollBar())
-        return false;
+    if (event->type() == QEvent::ParentChange)
+        updateResizeToolBar();
 
-    auto widget = static_cast<QWidget*>(object);
-
-    if (event->type() == QEvent::MouseButtonPress) {
-        auto mouseEvent = static_cast<QMouseEvent*>(event);
-        if (mouseEvent->button() != Qt::LeftButton || !isResizeEdge(mouseEvent))
-            return false;
-
-        m_resizing = true;
-        m_resizeStartWidth = width();
-        m_resizeStartX = mouseEvent->globalPosition().x();
-        widget->setCursor(Qt::SplitHCursor);
-        return true;
-    }
-
-    if (event->type() == QEvent::MouseMove) {
-        auto mouseEvent = static_cast<QMouseEvent*>(event);
-        if (m_resizing) {
-            const int targetWidth = resizeWidth(mouseEvent);
-            const int widthCap = targetWidth >= m_naturalWidth ? 0 : targetWidth;
-            if (widthCap != m_widthCap) {
-                m_widthCap = widthCap;
-                updateSize();
-            }
-            return true;
-        }
-
-        if (mouseEvent->buttons() == Qt::NoButton) {
-            if (isResizeEdge(mouseEvent))
-                widget->setCursor(Qt::SplitHCursor);
-            else
-                widget->unsetCursor();
-        }
-        return false;
-    }
-
-    if (event->type() == QEvent::MouseButtonRelease) {
-        auto mouseEvent = static_cast<QMouseEvent*>(event);
-        if (mouseEvent->button() != Qt::LeftButton || !m_resizing)
-            return false;
-
-        m_resizing = false;
-        saveWidthCap();
-        return true;
-    }
-
-    if (event->type() == QEvent::Leave && !m_resizing)
-        widget->unsetCursor();
-
-    return false;
+    return QTreeWidget::event(event);
 }
 
 bool TabTree::eventFilter(QObject *obj, QEvent *event)
 {
-    if (handleResizeEvent(obj, event))
-        return true;
+    if ( obj == m_resizeToolBar
+         && (event->type() == QEvent::Move || event->type() == QEvent::Resize) ) {
+        updateResizeHandle();
+    }
 
     if ( obj == verticalScrollBar()
          && (event->type() == QEvent::Show || event->type() == QEvent::Hide) ) {
@@ -837,6 +888,12 @@ bool TabTree::eventFilter(QObject *obj, QEvent *event)
     }
 
     return QTreeWidget::eventFilter(obj, event);
+}
+
+void TabTree::resizeEvent(QResizeEvent *event)
+{
+    QTreeWidget::resizeEvent(event);
+    updateResizeHandle();
 }
 
 void TabTree::rowsInserted(const QModelIndex &parent, int start, int end)
@@ -874,6 +931,7 @@ void TabTree::showEvent(QShowEvent *event)
     }
     m_collapsedPaths.clear();
 
+    updateResizeToolBar();
     updateSize();
 }
 

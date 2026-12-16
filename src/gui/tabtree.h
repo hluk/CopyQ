@@ -11,11 +11,15 @@
 #include <QTreeWidget>
 
 class QMimeData;
+class QResizeEvent;
+class QToolBar;
 class QTreeWidgetItem;
+class TabTreeResizeHandle;
 
 class TabTree final : public QTreeWidget, public TabsWidgetInterface
 {
     Q_OBJECT
+    friend class TabTreeResizeHandle;
 public:
     explicit TabTree(QWidget *parent = nullptr);
 
@@ -81,7 +85,9 @@ protected:
     void dragMoveEvent(QDragMoveEvent *event) override;
     void dropEvent(QDropEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
+    bool event(QEvent *event) override;
     bool eventFilter(QObject *obj, QEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
     void rowsInserted(const QModelIndex &parent, int start, int end) override;
     void showEvent(QShowEvent *event) override;
 
@@ -90,10 +96,11 @@ private:
     void updateSize();
     void doUpdateSize();
 
-    bool handleResizeEvent(QObject *object, QEvent *event);
     int resizeDirection() const;
-    bool isResizeEdge(const QMouseEvent *event) const;
-    int resizeWidth(const QMouseEvent *event) const;
+    void updateResize(int startWidth, qreal dragDistance);
+    void endResize();
+    void updateResizeHandle();
+    void updateResizeToolBar();
     void saveWidthCap() const;
 
     void requestTabMenu(QPoint itemPosition, QPoint menuPosition);
@@ -106,7 +113,6 @@ private:
     QList<QString> m_collapsedPaths;
     int m_widthCap = 0;
     int m_naturalWidth = 0;
-    int m_resizeStartWidth = 0;
-    qreal m_resizeStartX = 0;
-    bool m_resizing = false;
+    TabTreeResizeHandle *m_resizeHandle;
+    QToolBar *m_resizeToolBar = nullptr;
 };
