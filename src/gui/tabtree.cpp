@@ -785,32 +785,33 @@ void TabTree::dropEvent(QDropEvent *event)
     }
 }
 
-int TabTree::resizeDirection() const
+Qt::ToolBarArea TabTree::resizeToolBarArea() const
 {
     auto toolBar = qobject_cast<QToolBar*>(parentWidget());
     if (!toolBar || toolBar->isFloating())
-        return 0;
+        return Qt::NoToolBarArea;
 
     auto mainWindow = qobject_cast<QMainWindow*>(toolBar->window());
     if (!mainWindow)
-        return 0;
+        return Qt::NoToolBarArea;
 
-    switch (mainWindow->toolBarArea(toolBar)) {
+    const auto area = mainWindow->toolBarArea(toolBar);
+    switch (area) {
     case Qt::LeftToolBarArea:
-        return 1;
     case Qt::RightToolBarArea:
-        return -1;
+        return area;
     default:
-        return 0;
+        return Qt::NoToolBarArea;
     }
 }
 
 void TabTree::updateResize(int startWidth, qreal dragDistance)
 {
-    const int direction = resizeDirection();
-    if (direction == 0)
+    const auto area = resizeToolBarArea();
+    if (area == Qt::NoToolBarArea)
         return;
 
+    const int direction = area == Qt::LeftToolBarArea ? 1 : -1;
     const int targetWidth = qMax(
         minimumTabTreeWidth, qRound(startWidth + direction * dragDistance));
     const int widthCap = targetWidth >= m_naturalWidth ? 0 : targetWidth;
@@ -827,13 +828,13 @@ void TabTree::endResize()
 
 void TabTree::updateResizeHandle()
 {
-    const int direction = resizeDirection();
-    if (direction == 0) {
+    const auto area = resizeToolBarArea();
+    if (area == Qt::NoToolBarArea) {
         m_resizeHandle->hide();
         return;
     }
 
-    const int x = direction > 0 ? width() - resizeHandleWidth : 0;
+    const int x = area == Qt::LeftToolBarArea ? width() - resizeHandleWidth : 0;
     m_resizeHandle->setGeometry(x, 0, resizeHandleWidth, height());
     m_resizeHandle->show();
     m_resizeHandle->raise();

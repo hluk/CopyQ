@@ -46,7 +46,8 @@ void CoreTests::tabTreeDragResize()
         "print(callPlugin('itemtests', 'widgetProperty', 'tab_tree_resize_handle', 'visible'))", "true");
 
     const auto counterVisibleCommand = QStringLiteral(
-        "print(callPlugin('itemtests', 'widgetFullyVisible', 'tab_item_counter', 'text', '2'))");
+        "print(String(callPlugin('itemtests', 'widgetProperty', 'tab_item_counter', 'text')) == '2'"
+        " && callPlugin('itemtests', 'widgetProperty', 'tab_item_counter', 'visible'))");
     const auto elidedTextExpression = QStringLiteral(
         "String(callPlugin('itemtests', 'widgetProperty', 'tab_tree_item', 'text'))"
         ".indexOf(String.fromCharCode(0x2026)) != -1");

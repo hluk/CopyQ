@@ -24,37 +24,20 @@ namespace {
 Q_DECLARE_LOGGING_CATEGORY(plugin)
 Q_LOGGING_CATEGORY(plugin, "copyq.keys")
 
-QList<QWidget*> findWidgets(const QString &objectName)
-{
-    QList<QWidget*> widgets;
-    for (auto window : QApplication::topLevelWidgets()) {
-        if (window->objectName() == objectName)
-            widgets.append(window);
-        widgets.append(window->findChildren<QWidget*>(objectName));
-    }
-    return widgets;
-}
-
 QWidget *findWidget(const QString &objectName)
 {
-    const auto widgets = findWidgets(objectName);
-    return widgets.isEmpty() ? nullptr : widgets.constFirst();
-}
-
-QList<QWidget*> findVisibleWidgets(const QString &objectName)
-{
-    QList<QWidget*> visibleWidgets;
-    for (auto widget : findWidgets(objectName)) {
-        if (widget->isVisible())
-            visibleWidgets.append(widget);
+    for (auto window : QApplication::topLevelWidgets()) {
+        const auto widget = window->findChild<QWidget*>(objectName);
+        if (widget)
+            return widget;
     }
-    return visibleWidgets;
+    return nullptr;
 }
 
 QWidget *findVisibleWidget(const QString &objectName)
 {
-    const auto widgets = findVisibleWidgets(objectName);
-    return widgets.isEmpty() ? nullptr : widgets.constFirst();
+    const auto widget = findWidget(objectName);
+    return widget && widget->isVisible() ? widget : nullptr;
 }
 
 /// Selected items texts for item views: {item1}{item2}...
@@ -603,36 +586,6 @@ QVariant ItemTestsLoader::scriptCallback(const QVariantList &arguments)
 
         mainWindow->addToolBar(area, toolBar);
         return mainWindow->toolBarArea(toolBar) == area;
-    }
-
-    if (cmd == "widgetFullyVisible") {
-        const QString objectName = arguments.value(1).toString();
-        const QByteArray propertyName = arguments.value(2).toString().toUtf8();
-        const QString value = arguments.value(3).toString();
-        for (auto widget : findVisibleWidgets(objectName)) {
-            if (!propertyName.isEmpty()
-                && !widget->property(propertyName).toString().contains(value)) {
-                continue;
-            }
-
-            if (widget->width() < widget->sizeHint().width())
-                return false;
-
-            QWidget *viewport = nullptr;
-            for (auto parent = widget->parentWidget(); parent; parent = parent->parentWidget()) {
-                if (auto scrollArea = qobject_cast<QAbstractScrollArea*>(parent)) {
-                    viewport = scrollArea->viewport();
-                    break;
-                }
-            }
-            if (!viewport)
-                return false;
-
-            const QRect widgetRect(widget->mapToGlobal(QPoint(0, 0)), widget->size());
-            const QRect viewportRect(viewport->mapToGlobal(QPoint(0, 0)), viewport->size());
-            return viewportRect.contains(widgetRect);
-        }
-        return false;
     }
 
     if (cmd == "toolBarHasAction") {

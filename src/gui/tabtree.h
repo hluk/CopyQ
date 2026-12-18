@@ -96,7 +96,7 @@ private:
     void updateSize();
     void doUpdateSize();
 
-    int resizeDirection() const;
+    Qt::ToolBarArea resizeToolBarArea() const;
     void updateResize(int startWidth, qreal dragDistance);
     void endResize();
     void updateResizeHandle();
