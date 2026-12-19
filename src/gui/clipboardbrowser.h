@@ -43,9 +43,6 @@ class ClipboardBrowser final : public QListView
          */
         bool moveToTop(uint itemHash);
 
-        /** Index of item with given @a hash. */
-        QModelIndex indexFromHash(uint itemHash) const;
-
         /** Sort selected items. */
         void sortItems(const QModelIndexList &indexes);
         void sortItems(const QList<QPersistentModelIndex> &sorted);
@@ -94,6 +91,8 @@ class ClipboardBrowser final : public QListView
          * Override to disable default QAbstractItemView search.
          */
         void keyboardSearch(const QString &text) override;
+
+        QVariantMap copyData(const QVariantMap &data) const;
 
         QVariantMap copyIndex(const QModelIndex &index) const;
 

@@ -2187,17 +2187,14 @@ void MainWindow::activateMenuItem(ClipboardBrowserPlaceholder *placeholder, cons
         if (placeholder) {
             ClipboardBrowser *c = placeholder->createBrowser();
             if (c) {
-                const QModelIndex index = c->indexFromHash(itemHash);
-                if ( index.isValid() ) {
-                    clipboardData = c->copyIndex(index);
-                    c->moveToTop(itemHash);
-                }
+                clipboardData = c->copyData(data);
+                c->moveToTop(itemHash);
             }
         }
     }
 
     if ( QGuiApplication::queryKeyboardModifiers().testFlag(Qt::ShiftModifier) )
-        setClipboard( createDataMap(mimeText, clipboardData.value(mimeText)) );
+        setClipboard( createDataMap(mimeText, clipboardData.value(mimeText) ) );
     else
         setClipboard(clipboardData);
 
