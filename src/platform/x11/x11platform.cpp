@@ -314,7 +314,7 @@ QGuiApplication *X11Platform::createClipboardProviderApplication(int &argc, char
     // processes in XWayland mode, because GNOME does not support the
     // wlr-data-control protocol required for clipboard access.
     if ( qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")
-         && qgetenv("XAUTHORITY").contains("mutter-Xwayland") )
+         && X11Info::isGnomeXWayland() )
     {
         qputenv("QT_QPA_PLATFORM", "xcb");
     }

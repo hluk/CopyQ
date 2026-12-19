@@ -10,6 +10,12 @@
   xdg-desktop-portal 1.21 requires (`An app id is required`). Set
   `COPYQ_USE_PORTAL=0` to keep X11 grabs.
 
+- Flatpak: On a GNOME Wayland session, clipboard monitor and provider
+  processes now run under XWayland if the X11 socket is available, as with
+  the non-sandboxed app. Previously, Flatpak's own `XAUTHORITY` path
+  prevented detecting XWayland, so clipboard was neither stored nor set
+  (#3539).
+
 # 17.0.0
 
 ## Added
