@@ -52,6 +52,11 @@ void CoreTests::menuBarContextMenuShowsMenuBar()
     // While the menu bar is hidden, the item context menu ends with the
     // replacements for it: Show Menu Bar, Preferences and Exit.
     KEYS(menuId << "UP" << "UP" << "UP" << "ENTER");
+
+#ifdef Q_OS_MAC
+    SKIP("Escape doesn't close the menu opened by Show Menu Bar on macOS.");
+#endif
+
     KEYS(menuId << "ESCAPE" << clipboardBrowserId);
 
     RUN("config" << "hide_menu_bar", "true\n");
