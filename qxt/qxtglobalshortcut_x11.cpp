@@ -211,7 +211,8 @@ private:
     void connectPortal()
     {
         m_objPathCreateSession = initPortalGlobalShortcuts();
-        if (!m_objPathCreateSession.path().isEmpty()) {
+        m_sessionRequestPending = !m_objPathCreateSession.path().isEmpty();
+        if (m_sessionRequestPending) {
             QDBusConnection::sessionBus().connect(
                 QStringLiteral("org.freedesktop.portal.Desktop"),
                 m_objPathCreateSession.path(),
@@ -270,6 +271,7 @@ private:
     void resetSession()
     {
         disconnectPortal();
+        m_sessionRequestPending = false;
         m_bound = false;
         m_notifyRestart = true;
         m_boundShortcuts.clear();
@@ -372,6 +374,9 @@ private:
         m_timerBind.setSingleShot(true);
         m_timerBind.setInterval(0);
 
+        // The blocking CreateSession call below can activate the portal service.
+        // Watch it before the call and queue the slots so owner changes during
+        // the call are handled only after it returns.
         m_serviceWatcher.setConnection(QDBusConnection::sessionBus());
         m_serviceWatcher.setWatchMode(
             QDBusServiceWatcher::WatchForRegistration
@@ -464,6 +469,8 @@ private slots:
 
     void onPortalSessionCreated(uint responseCode, const QVariantMap& results)
     {
+        m_sessionRequestPending = false;
+
         if (responseCode != 0) {
             qCWarning(qxtCategory) << "Failed to create portal global shortcuts session:"
                 << responseCode << results;
@@ -523,8 +530,10 @@ private slots:
             QStringLiteral("/org/freedesktop/portal/desktop"),
             QStringLiteral("org.freedesktop.portal.GlobalShortcuts")
         );
-        if (!m_objPathCreateSession.path().isEmpty()) {
-            qCDebug(qxtCategory) << "Portal global shortcuts session is already being created";
+        // Registration can be the activation of the service already handling
+        // the session request. Retrying here would create a second session.
+        if (m_sessionRequestPending || !m_objPathGlobalShortcuts.path().isEmpty()) {
+            qCDebug(qxtCategory) << "Portal global shortcuts session is already connecting or connected";
             return;
         }
 
@@ -548,6 +557,7 @@ private slots:
 
 private:
     bool m_bound = false;
+    bool m_sessionRequestPending = false;
     PortalShortcuts m_boundShortcuts;
     bool m_notifyRestart = true;
     std::unique_ptr<QDBusInterface> m_globalShortcutInterface;
