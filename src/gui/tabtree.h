@@ -11,11 +11,15 @@
 #include <QTreeWidget>
 
 class QMimeData;
+class QResizeEvent;
+class QToolBar;
 class QTreeWidgetItem;
+class TabTreeResizeHandle;
 
 class TabTree final : public QTreeWidget, public TabsWidgetInterface
 {
     Q_OBJECT
+    friend class TabTreeResizeHandle;
 public:
     explicit TabTree(QWidget *parent = nullptr);
 
@@ -67,6 +71,8 @@ public:
 
     QSize sizeHint() const override;
 
+    int widthCap() const;
+
 signals:
     void currentTabChanged(int index);
     void tabTreeMenuRequested(const QPoint &pos, const QString &groupPath);
@@ -79,7 +85,9 @@ protected:
     void dragMoveEvent(QDragMoveEvent *event) override;
     void dropEvent(QDropEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
+    bool event(QEvent *event) override;
     bool eventFilter(QObject *obj, QEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
     void rowsInserted(const QModelIndex &parent, int start, int end) override;
     void showEvent(QShowEvent *event) override;
 
@@ -87,6 +95,13 @@ private:
     void onCurrentItemChanged(QTreeWidgetItem *current, QTreeWidgetItem *previous);
     void updateSize();
     void doUpdateSize();
+
+    Qt::ToolBarArea resizeToolBarArea() const;
+    void updateResize(int startWidth, qreal dragDistance);
+    void endResize();
+    void updateResizeHandle();
+    void updateResizeToolBar();
+    void saveWidthCap() const;
 
     void requestTabMenu(QPoint itemPosition, QPoint menuPosition);
     void deleteItem(QTreeWidgetItem *item);
@@ -96,4 +111,8 @@ private:
     QTimer m_timerUpdate;
     QList<QTreeWidgetItem*> m_tabs;
     QList<QString> m_collapsedPaths;
+    int m_widthCap = 0;
+    int m_naturalWidth = 0;
+    TabTreeResizeHandle *m_resizeHandle;
+    QToolBar *m_resizeToolBar = nullptr;
 };

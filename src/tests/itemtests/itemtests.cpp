@@ -3,11 +3,13 @@
 #include "itemtests.h"
 
 #include <QAbstractItemView>
+#include <QAbstractScrollArea>
 #include <QAction>
 #include <QCheckBox>
 #include <QDrag>
 #include <QItemSelectionModel>
 #include <QLoggingCategory>
+#include <QMainWindow>
 #include <QMenu>
 #include <QRegularExpression>
 #include <QScreen>
@@ -21,6 +23,22 @@ namespace {
 
 Q_DECLARE_LOGGING_CATEGORY(plugin)
 Q_LOGGING_CATEGORY(plugin, "copyq.keys")
+
+QWidget *findWidget(const QString &objectName)
+{
+    for (auto window : QApplication::topLevelWidgets()) {
+        const auto widget = window->findChild<QWidget*>(objectName);
+        if (widget)
+            return widget;
+    }
+    return nullptr;
+}
+
+QWidget *findVisibleWidget(const QString &objectName)
+{
+    const auto widget = findWidget(objectName);
+    return widget && widget->isVisible() ? widget : nullptr;
+}
 
 /// Selected items texts for item views: {item1}{item2}...
 QString selectedItemsTexts(QWidget *widget)
@@ -519,6 +537,55 @@ QVariant ItemTestsLoader::scriptCallback(const QVariantList &arguments)
             }
         }
         return {};
+    }
+
+    if (cmd == "widgetProperty") {
+        const QString objectName = arguments.value(1).toString();
+        const QByteArray propertyName = arguments.value(2).toString().toUtf8();
+        const auto widget = findWidget(objectName);
+        return widget ? widget->property(propertyName) : QVariant();
+    }
+
+    if (cmd == "dragWidget") {
+        const QString objectName = arguments.value(1).toString();
+        const int xDistance = arguments.value(2).toInt();
+        const auto widget = findVisibleWidget(objectName);
+        if (!widget)
+            return false;
+
+        const QPoint start = widget->rect().center();
+        const QPoint end = start + QPoint(xDistance, 0);
+        QTest::mousePress(widget, Qt::LeftButton, {}, start);
+        QTest::mouseMove(widget, end);
+        QTest::mouseRelease(widget, Qt::LeftButton, {}, end);
+        return true;
+    }
+
+    if (cmd == "moveToolBar") {
+        const QString objectName = arguments.value(1).toString();
+        const QString areaName = arguments.value(2).toString();
+        Qt::ToolBarArea area;
+        if (areaName == QLatin1String("left"))
+            area = Qt::LeftToolBarArea;
+        else if (areaName == QLatin1String("right"))
+            area = Qt::RightToolBarArea;
+        else if (areaName == QLatin1String("top"))
+            area = Qt::TopToolBarArea;
+        else if (areaName == QLatin1String("bottom"))
+            area = Qt::BottomToolBarArea;
+        else
+            return false;
+
+        const auto toolBar = qobject_cast<QToolBar*>(findWidget(objectName));
+        if (!toolBar)
+            return false;
+
+        const auto mainWindow = qobject_cast<QMainWindow*>(toolBar->window());
+        if (!mainWindow)
+            return false;
+
+        mainWindow->addToolBar(area, toolBar);
+        return mainWindow->toolBarArea(toolBar) == area;
     }
 
     if (cmd == "toolBarHasAction") {
