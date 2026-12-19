@@ -572,6 +572,39 @@ void ItemSyncTests::itemToClipboard()
     RUN("clipboard", "TESTING1");
 }
 
+void ItemSyncTests::largeItemToClipboardAfterMove()
+{
+    TestDir dir1(1);
+    const QString tab1 = testTab(1);
+    RUN(Args() << "show" << tab1, "");
+
+    const Args args = Args() << "separator" << "," << "tab" << tab1;
+
+    RUN("config"
+        << "activate_closes" << "false"
+        << "activate_focuses" << "false"
+        << "activate_pastes" << "false"
+        ,
+        "activate_closes=false\n"
+        "activate_focuses=false\n"
+        "activate_pastes=false\n"
+        );
+
+    RUN(args << "add('A'.repeat(4096), 'B'.repeat(3072)); read(0).length + ',' + read(1).length", "3072,4096\n");
+
+    // Reload so large data is represented by SyncDataFile values in memory.
+    RUN("unload" << tab1, "");
+    RUN(args << "read(0).length + ',' + read(1).length", "3072,4096\n");
+
+    RUN("config" << "move" << "true", "true\n");
+    RUN(args << "selectItems" << "1", "true\n");
+    KEYS("ENTER");
+
+    RUN(args << "read(0).length + ',' + read(1).length", "4096,3072\n");
+    WAIT_ON_OUTPUT("clipboard().length", "4096\n");
+    RUN("clipboard() == 'A'.repeat(4096)", "true\n");
+}
+
 void ItemSyncTests::notes()
 {
     TestDir dir1(1);
