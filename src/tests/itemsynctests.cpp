@@ -603,6 +603,16 @@ void ItemSyncTests::largeItemToClipboardAfterMove()
     RUN(args << "read(0).length + ',' + read(1).length", "4096,3072\n");
     WAIT_ON_OUTPUT("clipboard().length", "4096\n");
     RUN("clipboard() == 'A'.repeat(4096)", "true\n");
+
+    // The menu activation path copies data captured before the item moves.
+    KEYS(clipboardBrowserId);
+    RUN("menu" << tab1, "");
+    KEYS(menuId << "END" << "ENTER");
+    KEYS(clipboardBrowserId);
+
+    RUN(args << "read(0).length + ',' + read(1).length", "3072,4096\n");
+    WAIT_ON_OUTPUT("clipboard().length", "3072\n");
+    RUN("clipboard() == 'B'.repeat(3072)", "true\n");
 }
 
 void ItemSyncTests::notes()
