@@ -15,6 +15,7 @@ extern const QLatin1String mimeUriList;
 extern const QLatin1String mimeWindowTitle;
 extern const QLatin1String mimeItems;
 extern const QLatin1String mimeItemNotes;
+extern const QLatin1String mimePinned;
 extern const QLatin1String mimeIcon;
 extern const QLatin1String mimeOwner;
 extern const QLatin1String mimeClipboardMode;
