@@ -120,7 +120,7 @@ gh run watch "$windows_run_id" --exit-status --interval 30
 
 expected_assets=(
     "CopyQ-${version}-x86_64.AppImage:$linux_run_id"
-    "CopyQ-${version}-macos-13.dmg:$macos_run_id"
+    "CopyQ-${version}-macos-13-intel.dmg:$macos_run_id"
     "CopyQ-${version}-macos-13-m1.dmg:$macos_run_id"
     "CopyQ-${version}-macos-14.4-arm64.dmg:$macos_run_id"
     "copyq-${version}-setup.exe:$windows_run_id"
