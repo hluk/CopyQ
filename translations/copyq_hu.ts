@@ -492,7 +492,7 @@
     <message>
         <location filename="../src/gui/commanddialog.cpp" line="278"/>
         <source>Failed to save commands to file &quot;%1&quot;: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Nem sikerült a parancsokat a(z) &quot;%1&quot; fájlba menteni: %2</translation>
     </message>
 </context>
 <context>
@@ -650,7 +650,16 @@ Examples:
 - Match PDF filenames: \.pdf$
 - Match single character: ^.$
 - Match remote multimedia: ^http://.*\.(ogv|vlc|mp4|mp3)$</source>
-        <translation type="unfinished"></translation>
+        <translation>A parancs kihagyása, ha a bemeneti szöveg nem illeszkedik erre a reguláris kifejezésre (hagyd üresen, ha minden szöveg megfelelő).
+
+A Parancs és a Szűrő mezőben a %2–%9 (szkriptben az argument[1] és további elemek) helyére az illeszkedő szövegrészek kerülnek.
+
+Példák:
+
+- URL illesztése: ^(https?|ftp)://
+- PDF-fájlnevek illesztése: \.pdf$
+- Egyetlen karakter illesztése: ^.$
+- Távoli médiafájlok illesztése: ^http://.*\.(ogv|vlc|mp4|mp3)$</translation>
     </message>
     <message>
         <location filename="../src/ui/commandwidget.ui" line="435"/>
@@ -1034,67 +1043,67 @@ nyomd meg az F2 billentyűt a szerkesztéshez.</translation>
     <message>
         <location filename="../src/ui/configtabgeneral.ui" line="156"/>
         <source>Prevent capturing app windows in screenshots and recordings</source>
-        <translation type="unfinished"></translation>
+        <translation>Az alkalmazás ablakainak elrejtése a képernyőképekről és -felvételekről</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabgeneral.ui" line="159"/>
         <source>&amp;Hide from screenshots and recordings</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Elrejtés a képernyőképekről és -felvételekről</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabgeneral.ui" line="166"/>
         <source>Encrypt tab data on disk (requires password to be set)</source>
-        <translation type="unfinished"></translation>
+        <translation>A lapok adatainak titkosítása a lemezen (előzőleg jelszót kell beállítani)</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabgeneral.ui" line="169"/>
         <source>Encrypt &amp;Tabs</source>
-        <translation type="unfinished"></translation>
+        <translation>Lapok &amp;titkosítása</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabgeneral.ui" line="176"/>
         <source>Use an available external key store for the encryption password (Windows Credential Store, macOS Keychain, GNOME Keyring, KWallet)</source>
-        <translation type="unfinished"></translation>
+        <translation>Elérhető külső kulcstároló használata a titkosítási jelszóhoz (Windows hitelesítőadat-tároló, macOS Kulcskarika, GNOME Keyring, KWallet)</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabgeneral.ui" line="179"/>
         <source>&amp;Use external key store</source>
-        <translation type="unfinished"></translation>
+        <translation>Külső k&amp;ulcstároló használata</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabgeneral.ui" line="204"/>
         <source>Change the password used to encrypt tab data</source>
-        <translation type="unfinished"></translation>
+        <translation>A lapadatok titkosításához használt jelszó módosítása</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabgeneral.ui" line="207"/>
         <source>Change Encryption &amp;Password...</source>
-        <translation type="unfinished"></translation>
+        <translation>Titkosítási &amp;jelszó módosítása…</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabgeneral.ui" line="234"/>
         <source>Navigation style / Keymap:</source>
-        <translation type="unfinished"></translation>
+        <translation>Navigációs stílus / billentyűkiosztás:</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabgeneral.ui" line="244"/>
         <source>Support for Vi navigation (keys H, J, K, L, / and more) and Emacs navigation (Ctrl+N, P, V and more)</source>
-        <translation type="unfinished"></translation>
+        <translation>Vi navigáció (H, J, K, L, / stb.) és Emacs navigáció (Ctrl+N, Ctrl+P, Ctrl+V stb.) támogatása</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabgeneral.ui" line="248"/>
         <source>Default</source>
-        <translation type="unfinished"></translation>
+        <translation>Alapértelmezett</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabgeneral.ui" line="253"/>
         <source>Vi</source>
-        <translation type="unfinished"></translation>
+        <translation>Vi</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabgeneral.ui" line="258"/>
         <source>Emacs</source>
-        <translation type="unfinished"></translation>
+        <translation>Emacs</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabgeneral.ui" line="281"/>
@@ -1182,7 +1191,7 @@ nyomd meg az F2 billentyűt a szerkesztéshez.</translation>
     <message>
         <location filename="../src/ui/configtabhistory.ui" line="105"/>
         <source>&amp;Unload tab after an interval:</source>
-        <translation type="unfinished"></translation>
+        <translation>Lap eltávolítása a memóriából meghatározott idő &amp;után:</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabhistory.ui" line="117"/>
@@ -1196,14 +1205,16 @@ Set to 0 not to unload tabs.</source>
     <message>
         <location filename="../src/ui/configtabhistory.ui" line="147"/>
         <source>Require password after an interval:</source>
-        <translation type="unfinished"></translation>
+        <translation>Jelszó ismételt bekérése meghatározott idő után:</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabhistory.ui" line="159"/>
         <source>Timeout in seconds for encrypted tabs to require password again.
 
 Set to 0 to disable globally.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ennyi másodperc elteltével kell újra megadni a titkosított lapok jelszavát.
+
+A 0 érték globálisan kikapcsolja ezt.</translation>
     </message>
     <message>
         <location filename="../src/ui/configtabhistory.ui" line="189"/>
@@ -1363,22 +1374,22 @@ Az Elem előnézete funkcióval a teljes elem megjeleníthető.</translation>
     <message>
         <location filename="../src/ui/configtablayout.ui" line="95"/>
         <source>Drag empty area to move the window, drag bottom right corner to resize it</source>
-        <translation type="unfinished"></translation>
+        <translation>Az üres terület húzásával mozgathatod az ablakot, a jobb alsó sarok húzásával pedig átméretezheted</translation>
     </message>
     <message>
         <location filename="../src/ui/configtablayout.ui" line="98"/>
         <source>Hide window &amp;title and frame</source>
-        <translation type="unfinished"></translation>
+        <translation>Ablak &amp;címének és keretének elrejtése</translation>
     </message>
     <message>
         <location filename="../src/ui/configtablayout.ui" line="105"/>
         <source>Hide menu bar (Alt or the context menu shows it temporarily)</source>
-        <translation type="unfinished"></translation>
+        <translation>A menüsor elrejtése (az Alt billentyűvel vagy a helyi menüből ideiglenesen megjeleníthető)</translation>
     </message>
     <message>
         <location filename="../src/ui/configtablayout.ui" line="108"/>
         <source>Hide m&amp;enu bar</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Menüsor elrejtése</translation>
     </message>
     <message>
         <location filename="../src/ui/configtablayout.ui" line="115"/>
@@ -1874,7 +1885,7 @@ Set to 0 to disable.</source>
     <message>
         <location filename="../plugins/itemencrypted/itemencrypted.cpp" line="666"/>
         <source>To share encrypted items on other computer or session, you&apos;ll need these secret key files (keep them in a safe place):</source>
-        <translation type="unfinished"></translation>
+        <translation>A titkosított elemek másik számítógépen vagy munkamenetben történő megosztásához ezekre a titkos kulcsfájlokra lesz szükséged (őrizd őket biztonságos helyen):</translation>
     </message>
     <message>
         <location filename="../plugins/itemencrypted/itemencrypted.cpp" line="946"/>
@@ -2278,7 +2289,7 @@ Set to 0 to disable.</source>
     <message>
         <location filename="../plugins/itemtags/itemtags.cpp" line="166"/>
         <source>Toggle Tag %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 címke ki- és bekapcsolása</translation>
     </message>
     <message>
         <location filename="../plugins/itemtags/itemtags.cpp" line="597"/>
@@ -2528,34 +2539,36 @@ Set to 0 to disable.</source>
     <message>
         <location filename="../src/gui/mainwindow.cpp" line="532"/>
         <source>Encryption Unavailable</source>
-        <translation type="unfinished"></translation>
+        <translation>A titkosítás nem érhető el</translation>
     </message>
     <message>
         <location filename="../src/gui/mainwindow.cpp" line="533"/>
         <source>Encryption is not available (see logs for details).
 
 It will be possible to encrypt and decrypt tab data.</source>
-        <translation type="unfinished"></translation>
+        <translation>A titkosítás nem érhető el (a részleteket lásd a naplóban).
+
+A lapok adatainak titkosítása és visszafejtése lehetséges lesz.</translation>
     </message>
     <message>
         <location filename="../src/gui/mainwindow.cpp" line="595"/>
         <source>Import Password</source>
-        <translation type="unfinished"></translation>
+        <translation>Importálási jelszó</translation>
     </message>
     <message>
         <location filename="../src/gui/mainwindow.cpp" line="596"/>
         <source>Enter password for import:</source>
-        <translation type="unfinished"></translation>
+        <translation>Add meg az importálás jelszavát:</translation>
     </message>
     <message>
         <location filename="../src/gui/mainwindow.cpp" line="619"/>
         <source>Export Password</source>
-        <translation type="unfinished"></translation>
+        <translation>Exportálási jelszó</translation>
     </message>
     <message>
         <location filename="../src/gui/mainwindow.cpp" line="620"/>
         <source>Enter password for export (empty for no encryption):</source>
-        <translation type="unfinished"></translation>
+        <translation>Add meg az exportálás jelszavát (titkosítás nélküli exportáláshoz hagyd üresen):</translation>
     </message>
     <message>
         <location filename="../src/gui/mainwindow.cpp" line="4621"/>
@@ -2669,7 +2682,7 @@ csak betűket, számjegyeket, kötőjelet (-) és aláhúzást (_) tartalmazhat!
     <message>
         <location filename="../src/gui/menuitems.cpp" line="44"/>
         <source>Ctrl+Shift+I</source>
-        <translation type="unfinished"></translation>
+        <translation>Ctrl+Shift+I</translation>
     </message>
     <message>
         <location filename="../src/gui/menuitems.cpp" line="46"/>
@@ -3014,12 +3027,12 @@ csak betűket, számjegyeket, kötőjelet (-) és aláhúzást (_) tartalmazhat!
     <message>
         <location filename="../src/gui/menuitems.cpp" line="153"/>
         <source>Show &amp;Menu Bar</source>
-        <translation type="unfinished"></translation>
+        <translation>Menüsor &amp;megjelenítése</translation>
     </message>
     <message>
         <location filename="../src/gui/menuitems.cpp" line="154"/>
         <source>Ctrl+M</source>
-        <translation type="unfinished"></translation>
+        <translation>Ctrl+M</translation>
     </message>
     <message>
         <location filename="../src/gui/menuitems.cpp" line="156"/>
@@ -3091,38 +3104,38 @@ csak betűket, számjegyeket, kötőjelet (-) és aláhúzást (_) tartalmazhat!
         <location filename="../src/gui/encryptionpassword.cpp" line="155"/>
         <location filename="../src/gui/encryptionpassword.cpp" line="265"/>
         <source>New Tab Encryption Password</source>
-        <translation type="unfinished"></translation>
+        <translation>Új jelszó a lapok titkosításához</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="157"/>
         <location filename="../src/gui/encryptionpassword.cpp" line="266"/>
         <source>Enter new password:</source>
-        <translation type="unfinished"></translation>
+        <translation>Add meg az új jelszót:</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="158"/>
         <location filename="../src/gui/encryptionpassword.cpp" line="320"/>
         <source>Passwords did not match. Please try again (%1/%2):</source>
-        <translation type="unfinished"></translation>
+        <translation>A jelszavak nem egyeznek. Próbáld újra (%1/%2):</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="171"/>
         <location filename="../src/gui/encryptionpassword.cpp" line="337"/>
         <source>Change Password</source>
-        <translation type="unfinished"></translation>
+        <translation>Jelszó módosítása</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="172"/>
         <location filename="../src/gui/encryptionpassword.cpp" line="338"/>
         <source>New password cannot be empty.</source>
-        <translation type="unfinished"></translation>
+        <translation>Az új jelszó nem lehet üres.</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="177"/>
         <location filename="../src/gui/encryptionpassword.cpp" line="206"/>
         <location filename="../src/gui/encryptionpassword.cpp" line="369"/>
         <source>Password Setup Failed</source>
-        <translation type="unfinished"></translation>
+        <translation>A jelszó beállítása sikertelen</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="178"/>
@@ -3130,84 +3143,84 @@ csak betűket, számjegyeket, kötőjelet (-) és aláhúzást (_) tartalmazhat!
         <location filename="../src/gui/encryptionpassword.cpp" line="246"/>
         <location filename="../src/gui/encryptionpassword.cpp" line="370"/>
         <source>Maximum password attempts exceeded.</source>
-        <translation type="unfinished"></translation>
+        <translation>Túllépted a megengedett jelszómegadási kísérletek számát.</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="188"/>
         <location filename="../src/gui/encryptionpassword.cpp" line="347"/>
         <source>Confirm Encryption Password</source>
-        <translation type="unfinished"></translation>
+        <translation>Titkosítási jelszó megerősítése</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="189"/>
         <location filename="../src/gui/encryptionpassword.cpp" line="348"/>
         <source>Re-enter password to confirm:</source>
-        <translation type="unfinished"></translation>
+        <translation>A megerősítéshez add meg újra a jelszót:</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="226"/>
         <source>Current Tab Encryption Password</source>
-        <translation type="unfinished"></translation>
+        <translation>A lapok jelenlegi titkosítási jelszava</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="228"/>
         <source>Enter current password for encrypting tab data:</source>
-        <translation type="unfinished"></translation>
+        <translation>Add meg a lapadatok titkosításához használt jelenlegi jelszót:</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="229"/>
         <source>Invalid password. Please try again (%1/%2):</source>
-        <translation type="unfinished"></translation>
+        <translation>Hibás jelszó. Próbáld újra (%1/%2):</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="245"/>
         <source>Password Verification Failed</source>
-        <translation type="unfinished"></translation>
+        <translation>A jelszó ellenőrzése sikertelen</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="399"/>
         <source>Encryption Files Corrupted</source>
-        <translation type="unfinished"></translation>
+        <translation>Sérült titkosítási fájlok</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="400"/>
         <source>Encryption files are missing or corrupted. Strict mode cannot recover encrypted tabs automatically.</source>
-        <translation type="unfinished"></translation>
+        <translation>A titkosítási fájlok hiányoznak vagy sérültek. Szigorú módban a titkosított lapok nem állíthatók helyre automatikusan.</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="436"/>
         <source>Change Password Failed</source>
-        <translation type="unfinished"></translation>
+        <translation>A jelszó módosítása sikertelen</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="437"/>
         <source>Failed to change password. Your old password is still active. Please check the logs for details.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nem sikerült módosítani a jelszót. A régi jelszó továbbra is érvényes. Részletek a naplóban.</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="445"/>
         <source>Change Password Successful</source>
-        <translation type="unfinished"></translation>
+        <translation>A jelszó módosítása sikeres</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="446"/>
         <source>Password has been changed successfully.</source>
-        <translation type="unfinished"></translation>
+        <translation>A jelszó sikeresen megváltozott.</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="461"/>
         <source>Re-encrypting tabs...</source>
-        <translation type="unfinished"></translation>
+        <translation>Lapok újratitkosítása…</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="462"/>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation>Mégse</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="491"/>
         <source>Re-encrypting tab %1 of %2: %3</source>
-        <translation type="unfinished"></translation>
+        <translation>Lap újratitkosítása (%1/%2): %3</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="539"/>
@@ -3216,22 +3229,26 @@ csak betűket, számjegyeket, kötőjelet (-) és aláhúzást (_) tartalmazhat!
 %1
 
 Please check the logs for details.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nem sikerült titkosítani a következő lapokat:
+
+%1
+
+Részletek a naplóban.</translation>
     </message>
     <message>
         <location filename="../src/gui/encryptionpassword.cpp" line="543"/>
         <source>Encryption Failed</source>
-        <translation type="unfinished"></translation>
+        <translation>A titkosítás sikertelen</translation>
     </message>
     <message>
         <location filename="../src/platform/win/winplatform.cpp" line="368"/>
         <source>Screen Capture Prevention Unavailable</source>
-        <translation type="unfinished"></translation>
+        <translation>A képernyőrögzítés megakadályozása nem érhető el</translation>
     </message>
     <message>
         <location filename="../src/platform/win/winplatform.cpp" line="369"/>
         <source>The option to hide from screenshots is enabled but cannot take effect in a remote desktop session. Window content may be visible to screen capture.</source>
-        <translation type="unfinished"></translation>
+        <translation>Az alkalmazás elrejtése a képernyőképekről be van kapcsolva, de távoli asztali munkamenetben nem működik. Az ablak tartalma látható lehet a képernyőfelvételeken.</translation>
     </message>
 </context>
 <context>
@@ -3614,12 +3631,12 @@ Alapértelmezés az első lap.</translation>
     <message>
         <location filename="../src/scriptable/scriptable.cpp" line="522"/>
         <source>Failed to export file &quot;%1&quot;</source>
-        <translation type="unfinished"></translation>
+        <translation>Nem sikerült exportálni a(z) &quot;%1&quot; fájlt</translation>
     </message>
     <message>
         <location filename="../src/scriptable/scriptable.cpp" line="527"/>
         <source>Failed to import file &quot;%1&quot;</source>
-        <translation type="unfinished"></translation>
+        <translation>Nem sikerült importálni a(z) &quot;%1&quot; fájlt</translation>
     </message>
     <message>
         <location filename="../src/scriptable/scriptable.cpp" line="667"/>
@@ -3681,7 +3698,7 @@ Alapértelmezés az első lap.</translation>
         <location filename="../src/scriptable/scriptableproxy.cpp" line="2201"/>
         <source>*Clipboard Storing Disabled*</source>
         <comment>Main window title if clipboard storing is disabled</comment>
-        <translation type="unfinished"></translation>
+        <translation>*Vágólap-előzmények mentése kikapcsolva*</translation>
     </message>
 </context>
 <context>
@@ -3790,19 +3807,21 @@ A fastruktúrás elrendezésben a &lt;b&gt;/&lt;/b&gt; az elérési út elválas
     <message>
         <location filename="../src/ui/tabpropertieswidget.ui" line="93"/>
         <source>Require password after an interval:</source>
-        <translation type="unfinished"></translation>
+        <translation>Jelszó ismételt bekérése meghatározott idő után:</translation>
     </message>
     <message>
         <location filename="../src/ui/tabpropertieswidget.ui" line="103"/>
         <source>Per-tab timeout in seconds for requiring encryption password again.
 
 Set to 0 to use global setting.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ennyi másodperc elteltével kell újra megadni az adott lap titkosítási jelszavát.
+
+A globális beállítás használatához adj meg 0-t.</translation>
     </message>
     <message>
         <location filename="../src/ui/tabpropertieswidget.ui" line="108"/>
         <source>global</source>
-        <translation type="unfinished"></translation>
+        <translation>globális</translation>
     </message>
 </context>
 <context>
