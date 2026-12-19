@@ -133,14 +133,12 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
-      - name: Enable ccache
-        uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
+      - name: Enable sccache
+        uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
         with:
+          variant: sccache
           key: ${{ github.job }}-${{ matrix.os }}
-
-      - name: Set up ccache
-        run: |
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          create-symlink: true
 
       - name: Set up KDE Neon repo for KF6 packages
         if: matrix.with_native_notifications || matrix.with_kf6_wayland_clipboard

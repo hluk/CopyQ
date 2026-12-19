@@ -11,8 +11,8 @@
                 "WITH_QCA_ENCRYPTION": "TRUE",
                 "PEDANTIC": "TRUE",
                 "CMAKE_BUILD_TYPE": "Debug",
-                "CMAKE_C_COMPILER_LAUNCHER": "ccache",
-                "CMAKE_CXX_COMPILER_LAUNCHER": "ccache"
+                "CMAKE_C_COMPILER_LAUNCHER": "sccache",
+                "CMAKE_CXX_COMPILER_LAUNCHER": "sccache"
             }
         },
         {
@@ -25,8 +25,8 @@
                 "WITH_TESTS": "TRUE",
                 "WITH_QCA_ENCRYPTION": "TRUE",
                 "CMAKE_BUILD_TYPE": "Release",
-                "CMAKE_C_COMPILER_LAUNCHER": "ccache",
-                "CMAKE_CXX_COMPILER_LAUNCHER": "ccache"
+                "CMAKE_C_COMPILER_LAUNCHER": "sccache",
+                "CMAKE_CXX_COMPILER_LAUNCHER": "sccache"
             }
         },
         {
@@ -38,13 +38,13 @@
                 "WITH_TESTS": "TRUE",
                 "CMAKE_PREFIX_PATH": "$penv{CMAKE_PREFIX_PATH}",
                 "CMAKE_OSX_DEPLOYMENT_TARGET": "10.15",
-                "CMAKE_C_COMPILER_LAUNCHER": "ccache",
-                "CMAKE_CXX_COMPILER_LAUNCHER": "ccache",
+                "CMAKE_C_COMPILER_LAUNCHER": "sccache",
+                "CMAKE_CXX_COMPILER_LAUNCHER": "sccache",
                 "CMAKE_CXX_FLAGS": "-Wno-deprecated-declarations"
             }
         },
         {
-            "name": "macOS-13",
+            "name": "macOS-13-intel",
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/build/copyq/${presetName}",
             "installDir": "${sourceDir}/build/copyq/${presetName}",
@@ -52,8 +52,6 @@
                 "WITH_TESTS": "TRUE",
                 "CMAKE_PREFIX_PATH": "$penv{CMAKE_PREFIX_PATH}",
                 "CMAKE_OSX_DEPLOYMENT_TARGET": "13.0",
-                "CMAKE_C_COMPILER_LAUNCHER": "ccache",
-                "CMAKE_CXX_COMPILER_LAUNCHER": "ccache",
                 "CMAKE_CXX_FLAGS": "-Wno-deprecated-declarations"
             }
         },
@@ -67,8 +65,8 @@
                 "CMAKE_PREFIX_PATH": "$penv{CMAKE_PREFIX_PATH}",
                 "CMAKE_OSX_DEPLOYMENT_TARGET": "13",
                 "CMAKE_OSX_ARCHITECTURES": "arm64",
-                "CMAKE_C_COMPILER_LAUNCHER": "ccache",
-                "CMAKE_CXX_COMPILER_LAUNCHER": "ccache",
+                "CMAKE_C_COMPILER_LAUNCHER": "sccache",
+                "CMAKE_CXX_COMPILER_LAUNCHER": "sccache",
                 "CMAKE_CXX_FLAGS": "-Wno-deprecated-declarations"
             }
         },
@@ -113,8 +111,8 @@
             "targets": "install"
         },
         {
-            "name": "macOS-13",
-            "configurePreset": "macOS-13",
+            "name": "macOS-13-intel",
+            "configurePreset": "macOS-13-intel",
             "configuration": "Release",
             "targets": "install"
         },
@@ -142,8 +140,8 @@
             "configurePreset": "macOS-10"
         },
         {
-            "name": "macOS-13",
-            "configurePreset": "macOS-13"
+            "name": "macOS-13-intel",
+            "configurePreset": "macOS-13-intel"
         },
         {
             "name": "macOS-13-m1",

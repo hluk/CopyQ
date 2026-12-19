@@ -35,9 +35,10 @@ jobs:
         include:
           - os: macos-15-intel
             buildname: macOS 13
-            bundle_suffix: '-macos-13'
-            cmake_preset: macOS-13
+            bundle_suffix: '-macos-13-intel'
+            cmake_preset: macOS-13-intel
             qt_version: '6.11.3'
+            ccache: false
 
           - os: macos-15
             buildname: macOS 13 M1
@@ -47,6 +48,7 @@ jobs:
             deployment_target: '13.0'
             openssl_version: '3.5.10'
             openssl_sha256: '809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03'
+            ccache: true
 
           - os: macos-15
             buildname: macOS 14.4 Apple Silicon
@@ -56,6 +58,7 @@ jobs:
             deployment_target: '14.4'
             openssl_version: '3.5.10'
             openssl_sha256: '809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03'
+            ccache: true
 
     steps:
       - name: Checkout source code
@@ -68,15 +71,13 @@ jobs:
           filter: blob:none
           persist-credentials: false
 
-      - name: Enable ccache
-        uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
+      - name: Enable sccache
+        uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
         with:
+          variant: sccache
           key: ${{ github.job }}-${{ matrix.os }}
-          max-size: 1G
-
-      - name: Set up ccache
-        run: |
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          create-symlink: true
+        if: matrix.ccache
 
       - name: Install Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
