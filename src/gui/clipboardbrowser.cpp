@@ -250,13 +250,19 @@ ClipboardBrowser::~ClipboardBrowser()
     saveUnsavedItems();
 }
 
-bool ClipboardBrowser::moveToTop(uint itemHash)
+QModelIndex ClipboardBrowser::indexFromHash(uint itemHash) const
 {
     const int row = m.findItem(itemHash);
-    if (row < 0)
+    return row < 0 ? QModelIndex() : index(row);
+}
+
+bool ClipboardBrowser::moveToTop(uint itemHash)
+{
+    const QModelIndex index = indexFromHash(itemHash);
+    if ( !index.isValid() )
         return false;
 
-    moveToTop( index(row) );
+    moveToTop(index);
     return true;
 }
 
