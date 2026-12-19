@@ -37,6 +37,7 @@ private slots:
     void modifyFiles();
 
     void itemToClipboard();
+    void itemToClipboardLarge();
 
     void notes();
 
