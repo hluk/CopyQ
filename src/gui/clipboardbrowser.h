@@ -92,6 +92,8 @@ class ClipboardBrowser final : public QListView
          */
         void keyboardSearch(const QString &text) override;
 
+        QVariantMap copyData(const QVariantMap &data) const;
+
         QVariantMap copyIndex(const QModelIndex &index) const;
 
         QVariantMap copyIndexes(const QModelIndexList &indexes) const;

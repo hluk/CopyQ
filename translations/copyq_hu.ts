@@ -2227,7 +2227,7 @@ Set to 0 to disable.</source>
         <location filename="../plugins/itemsync/itemsyncsettings.ui" line="42"/>
         <source>&lt;p&gt;Synchronize contents of &lt;strong&gt;tab&lt;/strong&gt; with directory with given &lt;strong&gt;path&lt;/strong&gt;.&lt;/p&gt;
 &lt;p&gt;Set &lt;strong&gt;empty path&lt;/strong&gt; not to save items in &lt;strong&gt;tab&lt;/strong&gt;.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;A &lt;strong&gt;lap&lt;/strong&gt; tartalmának szinkronizálása a megadott &lt;strong&gt;elérési útvonalú&lt;/strong&gt; könyvtárral.&lt;/p&gt; 
+        <translation>&lt;p&gt;A &lt;strong&gt;lap&lt;/strong&gt; tartalmának szinkronizálása a megadott &lt;strong&gt;elérési útvonalú&lt;/strong&gt; könyvtárral.&lt;/p&gt;
 &lt;p&gt;A &lt;strong&gt;fül&lt;/strong&gt; elemek mentésének letiltásához hagyd &lt;strong&gt;üresen az elérési utat&lt;/strong&gt;.&lt;/p&gt;</translation>
     </message>
     <message>
