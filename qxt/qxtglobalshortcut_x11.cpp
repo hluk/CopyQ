@@ -371,18 +371,21 @@ private:
 
         m_timerBind.setSingleShot(true);
         m_timerBind.setInterval(0);
-        connectPortal();
 
         m_serviceWatcher.setConnection(QDBusConnection::sessionBus());
-        m_serviceWatcher.addWatchedService(
-            QStringLiteral("org.freedesktop.portal.Desktop"));
         m_serviceWatcher.setWatchMode(
             QDBusServiceWatcher::WatchForRegistration
             | QDBusServiceWatcher::WatchForUnregistration);
         connect(&m_serviceWatcher, &QDBusServiceWatcher::serviceRegistered,
-                this, &GlobalShortcutsPortal::onPortalServiceRegistered);
+                this, &GlobalShortcutsPortal::onPortalServiceRegistered,
+                Qt::QueuedConnection);
         connect(&m_serviceWatcher, &QDBusServiceWatcher::serviceUnregistered,
-                this, &GlobalShortcutsPortal::onPortalServiceUnregistered);
+                this, &GlobalShortcutsPortal::onPortalServiceUnregistered,
+                Qt::QueuedConnection);
+        m_serviceWatcher.addWatchedService(
+            QStringLiteral("org.freedesktop.portal.Desktop"));
+
+        connectPortal();
 
         if (!m_globalShortcutInterface->isValid()) {
             qCDebug(qxtCategory) << "Portal service not available, watching for registration";
@@ -514,12 +517,18 @@ private slots:
 
     void onPortalServiceRegistered()
     {
-        qCDebug(qxtCategory) << "Portal service registered, retrying connection";
+        qCDebug(qxtCategory) << "Portal service registered";
         m_globalShortcutInterface = std::make_unique<QDBusInterface>(
             QStringLiteral("org.freedesktop.portal.Desktop"),
             QStringLiteral("/org/freedesktop/portal/desktop"),
             QStringLiteral("org.freedesktop.portal.GlobalShortcuts")
         );
+        if (!m_objPathCreateSession.path().isEmpty()) {
+            qCDebug(qxtCategory) << "Portal global shortcuts session is already being created";
+            return;
+        }
+
+        qCDebug(qxtCategory) << "Retrying portal connection";
         resetSession();
         connectPortal();
     }
