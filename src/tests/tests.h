@@ -122,6 +122,7 @@ private slots:
     void commandNotification();
     void commandNotificationUrgency();
     void commandNotificationPersistent();
+    void elideTextMaxLines();
     void commandPlaySound();
 
     void commandIcon();
