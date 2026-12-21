@@ -11,6 +11,13 @@ class QWidget;
 QVariant geometryOptionValue(const QString &optionName);
 void setGeometryOptionValue(const QString &optionName, const QVariant &value);
 
+/**
+ * Reads the window frame position stored by QWidget::saveGeometry().
+ *
+ * Returns false if the data is not in the expected format.
+ */
+bool savedWindowFrameTopLeft(const QByteArray &geometry, QPoint *topLeft);
+
 void restoreWindowGeometry(QWidget *w, bool openOnCurrentScreen);
 
 void saveWindowGeometry(QWidget *w, bool openOnCurrentScreen);

@@ -5,6 +5,7 @@
 #include "common/config.h"
 #include "gui/screen.h"
 
+#include <QDataStream>
 #include <QGuiApplication>
 #include <QLoggingCategory>
 #include <QScreen>
@@ -111,6 +112,30 @@ QString resolutionTag(const QWidget &widget, bool openOnCurrentScreen)
 
 } // namespace
 
+bool savedWindowFrameTopLeft(const QByteArray &geometry, QPoint *topLeft)
+{
+    // Keep in sync with QWidget::saveGeometry().
+    constexpr quint32 geometryMagicNumber = 0x1D9D0CB;
+
+    QDataStream stream(geometry);
+    stream.setVersion(QDataStream::Qt_4_0);
+
+    quint32 magicNumber = 0;
+    quint16 majorVersion = 0;
+    quint16 minorVersion = 0;
+    stream >> magicNumber >> majorVersion >> minorVersion;
+    if (stream.status() != QDataStream::Ok || magicNumber != geometryMagicNumber)
+        return false;
+
+    QRect frameGeometry;
+    stream >> frameGeometry;
+    if (stream.status() != QDataStream::Ok || !frameGeometry.isValid())
+        return false;
+
+    *topLeft = frameGeometry.topLeft();
+    return true;
+}
+
 void ensureWindowOnScreen(QWidget *widget)
 {
     const QSize frame  = frameSize(widget);
@@ -184,8 +209,18 @@ void restoreWindowGeometry(QWidget *w, bool openOnCurrentScreen)
     }
 
     const QRect oldGeometry = w->geometry();
-    if ( !geometry.isEmpty() )
+    if ( !geometry.isEmpty() ) {
         w->restoreGeometry(geometry);
+
+        // WORKAROUND: QWidget::restoreGeometry() restores the geometry without
+        // the window frame. With a reparenting window manager (X11), the
+        // position of a window that is still hidden is applied to the window
+        // frame once the window is shown. This moved the window down by the
+        // height of the title bar with each restore.
+        QPoint frameTopLeft;
+        if ( !w->isVisible() && savedWindowFrameTopLeft(geometry, &frameTopLeft) )
+            w->move(frameTopLeft);
+    }
 
     ensureWindowOnScreen(w);
 
@@ -197,7 +232,10 @@ void restoreWindowGeometry(QWidget *w, bool openOnCurrentScreen)
 
 void saveWindowGeometry(QWidget *w, bool openOnCurrentScreen)
 {
-    if (w->isMinimized())
+    // Geometry of a hidden window omits the window frame which would be
+    // restored as the frame position later, moving the window up by the height
+    // of the title bar.
+    if ( w->isMinimized() || !w->isVisible() )
         return;
 
     const QString optionName = geometryOptionName(*w, openOnCurrentScreen);
