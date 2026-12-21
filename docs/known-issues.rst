@@ -75,7 +75,10 @@ shipped with CopyQ 14.0.0 and later.
     The GNOME extension is only available when CopyQ is installed on the system
     (e.g. from a package manager). It will **not** work when running CopyQ as a
     Flatpak or AppImage because the extension cannot be registered with the
-    GNOME Shell from a sandboxed environment.
+    GNOME Shell from a sandboxed environment. In that case, CopyQ accesses
+    clipboard through XWayland, which requires the Flatpak application to
+    have access to the X11 socket (for example: ``flatpak override --user
+    --socket=x11 com.github.hluk.copyq``).
 
 .. seealso::
 

@@ -28,4 +28,9 @@ public:
     // unless this process's D-Bus connection was registered with an app id
     // before any other portal call. Call before QApplication is constructed.
     static bool needsHostPortalAppId();
+
+    // True if X11 (XWayland) connection is available on a GNOME Wayland
+    // session. GNOME does not support the Wayland clipboard protocols,
+    // so clipboard access needs to go through XWayland.
+    static bool isGnomeXWayland();
 };
