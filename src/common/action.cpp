@@ -296,10 +296,17 @@ bool Action::waitForFinished(int msecs)
     if ( !isRunning() )
         return true;
 
+    // Dispatching events can re-enter the caller for the same action.
+    if (m_waitLoop)
+        return false;
+
     QPointer<QObject> self(this);
     QEventLoop loop;
+    // QPointer clears itself when the local loop goes out of scope.
+    m_waitLoop = &loop;
     QTimer t;
     connect(this, &Action::actionFinished, &loop, &QEventLoop::quit);
+    connect(this, &QObject::destroyed, &loop, &QEventLoop::quit);
     if (msecs >= 0) {
         connect(&t, &QTimer::timeout, &loop, &QEventLoop::quit);
         t.setSingleShot(true);
