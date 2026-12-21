@@ -29,6 +29,11 @@ sleep 8
 # Test global shortcuts on X11.
 "$(dirname "$0")/test-linux-global-shortcuts.sh"
 
+# Test portal global shortcuts recovery with an isolated session bus.
+COPYQ_TESTS_REQUIRE_FAKE_PORTAL=1 \
+    dbus-run-session -- ./copyq-tests \
+    testPortalShortcuts:serviceOwnerChangeDuringCreateSession
+
 # Run tests.
 export COPYQ_TESTS_RERUN_FAILED=1
 ./copyq-tests "$@"
