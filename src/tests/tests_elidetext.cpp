@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "test_utils.h"
-#include "tests.h"
+#include "tests_elidetext.h"
 
 #include "common/common.h"
 
 #include <QFont>
+#include <QTest>
 
 namespace {
 
@@ -18,7 +18,13 @@ QString elide(const QString &text, int maxLines)
 
 } // namespace
 
-void CoreTests::elideTextMaxLines()
+ElideTextTests::ElideTextTests(const TestInterfacePtr &, QObject *parent)
+    : QObject(parent)
+{
+    setProperty("CopyQ_test_id", QStringLiteral("elidetext"));
+}
+
+void ElideTextTests::maxLines()
 {
     const QString text = QStringLiteral("line 1\nline 2\nline 3\nline 4\nline 5");
     QCOMPARE( elide(text, 1), QStringLiteral("line 1...") );

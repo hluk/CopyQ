@@ -10,6 +10,7 @@
 #include "itempinnedtests.h"
 #include "itemsynctests.h"
 #include "itemtagstests.h"
+#include "tests_elidetext.h"
 #include "tests_clipboarddataguard.h"
 
 #include "app/app.h"
@@ -848,6 +849,7 @@ private:
 
     IMPL_TEST_GROUP(Core)
     IMPL_TEST_GROUP(ClipboardDataGuard)
+    IMPL_TEST_GROUP(ElideText)
     IMPL_TEST_GROUP(ItemEncrypted)
     IMPL_TEST_GROUP(ItemFakeVim)
     IMPL_TEST_GROUP(ItemImage)
