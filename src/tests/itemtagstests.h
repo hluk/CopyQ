@@ -31,6 +31,8 @@ private slots:
     void untagSelected();
     void toggleLastTagHidesTagActions();
 
+    void tagSettingsWithSemicolons();
+
 private:
     TestInterfacePtr m_test;
 };

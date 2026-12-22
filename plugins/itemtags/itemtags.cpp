@@ -184,12 +184,45 @@ void addTagCommands(const QString &tagName, const QString &match, QVector<Comman
 
 QString escapeTagField(const QString &field)
 {
-    return QString(field).replace("\\", "\\\\").replace(";;", ";\\;");
+    // Escape a semicolon at the end of the field and a semicolon following
+    // another one, so the field cannot be confused with the ";;" separator.
+    QString result;
+    result.reserve(field.size());
+    for (qsizetype i = 0; i < field.size(); ++i) {
+        const QChar c = field[i];
+        if (c == QLatin1Char('\\')) {
+            result.append(QLatin1String("\\\\"));
+        } else if ( c == QLatin1Char(';')
+                    && (i + 1 == field.size() || (i > 0 && field[i - 1] == QLatin1Char(';'))) )
+        {
+            result.append(QLatin1String("\\;"));
+        } else {
+            result.append(c);
+        }
+    }
+    return result;
 }
 
-QString unescapeTagField(const QString &field)
+QStringList splitTagFields(const QString &tagText)
 {
-    return QString(field).replace(";\\;", ";;").replace("\\\\", "\\");
+    QStringList fields;
+    QString field;
+    for (qsizetype i = 0; i < tagText.size(); ++i) {
+        const QChar c = tagText[i];
+        const QChar next = i + 1 < tagText.size() ? tagText[i + 1] : QChar();
+        if ( c == QLatin1Char('\\') && (next == QLatin1Char('\\') || next == QLatin1Char(';')) ) {
+            field.append(next);
+            ++i;
+        } else if ( c == QLatin1Char(';') && next == QLatin1Char(';') ) {
+            fields.append(field);
+            field.clear();
+            ++i;
+        } else {
+            field.append(c);
+        }
+    }
+    fields.append(field);
+    return fields;
 }
 
 void initTagWidget(QWidget *tagWidget, const ItemTags::Tag &tag, const QFont &font)
@@ -824,15 +857,15 @@ QString ItemTagsLoader::serializeTag(const ItemTagsLoader::Tag &tag)
 
 ItemTagsLoader::Tag ItemTagsLoader::deserializeTag(const QString &tagText)
 {
-    QStringList tagFields = tagText.split(";;");
+    const QStringList tagFields = splitTagFields(tagText);
 
     Tag tag;
-    tag.name = unescapeTagField(tagFields.value(0));
-    tag.color = QColor::fromString(unescapeTagField(tagFields.value(1)));
-    tag.icon = unescapeTagField(tagFields.value(2));
-    tag.styleSheet = unescapeTagField(tagFields.value(3));
-    tag.match = unescapeTagField(tagFields.value(4));
-    tag.lock = unescapeTagField(tagFields.value(5)) == QLatin1String("L");
+    tag.name = tagFields.value(0);
+    tag.color = QColor::fromString(tagFields.value(1));
+    tag.icon = tagFields.value(2);
+    tag.styleSheet = tagFields.value(3);
+    tag.match = tagFields.value(4);
+    tag.lock = tagFields.value(5) == QLatin1String("L");
 
     return tag;
 }
