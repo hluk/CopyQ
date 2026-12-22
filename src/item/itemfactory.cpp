@@ -267,7 +267,13 @@ public:
     bool matches(const QModelIndex &index, const ItemFilter &filter) const override
     {
         const QString text = index.data(contentType::text).toString();
-        return filter.matches(text) || filter.matches(accentsRemoved(text));
+        if ( filter.matches(text) )
+            return true;
+
+        // Only characters from U+00C0 on can have an accent to remove.
+        const bool mayHaveAccents = std::any_of(
+            text.cbegin(), text.cend(), [](QChar c){ return c.unicode() >= 0x00C0; });
+        return mayHaveAccents && filter.matches(accentsRemoved(text));
     }
 
     bool supportsEncryption() const override { return true; }

@@ -6,6 +6,7 @@
 
 #include "common/mimetypes.h"
 #include "common/commandstatus.h"
+#include "common/sleeptimer.h"
 
 #include <QKeySequence>
 #include <QRegularExpression>
@@ -207,6 +208,14 @@ void CoreTests::searchAccented()
     WAIT_ON_OUTPUT("testSelected", QByteArray(clipboardTabName) + " 1 1\n");
 }
 
+void CoreTests::searchIgnoringCase()
+{
+    // The search text is not a regular expression by default.
+    RUN("add" << "ÄÖ (A.B)*" << "axb", "");
+    RUN("filter" << "äö (a.b)*", "");
+    WAIT_ON_OUTPUT("testSelected", QByteArray(clipboardTabName) + " 1 1\n");
+}
+
 void CoreTests::searchManyItems()
 {
     RUN("config"
@@ -243,6 +252,24 @@ void CoreTests::searchManyItems()
         " 9999 19999 29999 39999 49999 59999 69999 79999 89999"
         " 99990 99991 99992 99993 99994 99995 99996 99997 99998 99999\n"
     );
+}
+
+void CoreTests::searchLastItemSlow()
+{
+    // Filtering runs in 20 ms slices. If a slice ends on the last row, filtering
+    // must finish instead of starting again from the first row, endlessly.
+    RUN("add('a'.repeat(32 * 1024 * 1024))", "");
+    RUN("add" << "plain", "");
+
+    RUN("filter" << "zzzz", "");
+
+    QByteArray stdoutActual;
+    QByteArray stderrActual;
+    SleepTimer t(waitClientRun);
+    do {
+        QCOMPARE( run(Args("logs"), &stdoutActual, &stderrActual), 0 );
+    } while ( !stdoutActual.contains("Filtering: Finished") && t.sleep() );
+    QVERIFY2( stdoutActual.contains("Filtering: Finished"), stdoutActual );
 }
 
 void CoreTests::copyItems()
