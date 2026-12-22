@@ -80,6 +80,7 @@
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QSaveFile>
+#include <QScreen>
 #include <QShortcut>
 #include <QSizeGrip>
 #include <QSystemTrayIcon>
@@ -1416,10 +1417,45 @@ void MainWindow::showContextMenuAt(QPoint position)
         centralWidget()->mapToGlobal(localRect.topLeft()),
         centralWidget()->mapToGlobal(localRect.bottomRight())
     );
-    const QPoint positionInCentralWidget(
+    QPoint positionInCentralWidget(
         qBound(rect.left(), position.x(), rect.right()),
         qBound(rect.top(), position.y(), rect.bottom())
     );
+
+    // The item menu is filled by a short single-shot timer, so exec() used to
+    // show an empty menu that grew downwards once the actions were added and
+    // ended up running past the bottom of the screen. Fill it right away.
+    if ( m_timerUpdateContextMenu.isActive() ) {
+        m_timerUpdateContextMenu.stop();
+        updateContextMenuTimeout();
+    }
+
+    // Place the menu so that it is fully visible: if there is not enough room
+    // below the click position, open it upwards instead.
+    const QSize menuSize = m_menuItem->sizeHint();
+    QScreen *screen = QGuiApplication::screenAt(positionInCentralWidget);
+    if (!screen)
+        screen = QGuiApplication::primaryScreen();
+    if ( screen && !menuSize.isEmpty() ) {
+        const QRect available = screen->availableGeometry();
+
+        const int maxX = qMax( available.left(),
+                               available.right() - menuSize.width() + 1 );
+        positionInCentralWidget.setX(
+            qBound(available.left(), positionInCentralWidget.x(), maxX) );
+
+        const int spaceBelow = available.bottom() - positionInCentralWidget.y() + 1;
+        const int spaceAbove = positionInCentralWidget.y() - available.top();
+        if ( menuSize.height() > spaceBelow && spaceAbove > spaceBelow )
+            positionInCentralWidget.setY(positionInCentralWidget.y() - menuSize.height());
+
+        // A menu taller than the available area cannot be fully shown; keep at
+        // least its top visible and leave the rest to QMenu scrolling.
+        const int maxY = qMax( available.top(),
+                               available.bottom() - menuSize.height() + 1 );
+        positionInCentralWidget.setY(
+            qBound(available.top(), positionInCentralWidget.y(), maxY) );
+    }
 
     m_menuItem->exec(positionInCentralWidget);
 }
