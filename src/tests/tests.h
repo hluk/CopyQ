@@ -27,6 +27,8 @@ private slots:
     void init();
     void cleanup();
 
+    void savedWindowFrameTopLeft();
+
     void configPath();
     void readLog();
     void rotateLog();
