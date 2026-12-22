@@ -4,6 +4,9 @@
 
 #include "tests/test_utils.h"
 
+#include "common/commandstatus.h"
+#include "common/settings.h"
+
 namespace {
 
 QString testTag(int i)
@@ -285,4 +288,47 @@ void ItemTagsTests::toggleLastTagHidesTagActions()
     RUN("-e" << toggleTag2Script, "");
     WAIT_ON_OUTPUT("plugins.itemtags.tags(0)", "");
     WAIT_ON_OUTPUT(tagActionsVisible, "false,false");
+}
+
+void ItemTagsTests::tagSettingsWithSemicolons()
+{
+    // Tag fields are stored in a single string, separated by ";;".
+    const QStringList tagsConfig{
+        // Style sheet ends with a semicolon (#3853).
+        QStringLiteral("Example;;;;;;color: red\\;;;^example$;;L"),
+        // Semicolon inside the style sheet and backslash in the match.
+        QStringLiteral("Number;;;;;;color: blue; font-weight: bold;;^\\\\d+$;;L"),
+    };
+    {
+        Settings settings;
+        settings.setValue("Plugins/itemtags/tags", tagsConfig);
+        // List the plugin first in preferences so its settings page is
+        // created and saved.
+        settings.setValue("plugin_priority", QStringList{"itemtags"});
+    }
+
+    // Trigger configuration reload.
+    RUN("config('maxitems', 10)", "10\n");
+
+    RUN("add" << "A" << "B", "");
+    RUN("plugins.itemtags.tag('example', 0)", "");
+    RUN("plugins.itemtags.tag('123', 1)", "");
+
+    // Items with locked tags cannot be removed. This works only if the match
+    // field was read correctly.
+    RUN_EXPECT_ERROR("remove" << "0", CommandException);
+    RUN_EXPECT_ERROR("remove" << "1", CommandException);
+    RUN("size", "2\n");
+
+    // Saving the preferences must store the same tags.
+    KEYS("Ctrl+P" << configurationDialogId);
+    KEYS(configurationDialogId << "ENTER" << clipboardBrowserId);
+    {
+        Settings settings;
+        QCOMPARE(settings.value("Plugins/itemtags/tags").toStringList(), tagsConfig);
+    }
+
+    RUN_EXPECT_ERROR("remove" << "0", CommandException);
+    RUN_EXPECT_ERROR("remove" << "1", CommandException);
+    RUN("size", "2\n");
 }
