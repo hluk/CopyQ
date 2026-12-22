@@ -181,6 +181,7 @@ private slots:
     void searchRowNumber();
     void searchAccented();
     void searchManyItems();
+    void searchLastItemSlow();
     void copyItems();
     void selectAndCopyOrder();
     void copyItemsNullCharacter();
