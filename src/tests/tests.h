@@ -180,6 +180,7 @@ private slots:
     void searchItemsAndCopy();
     void searchRowNumber();
     void searchAccented();
+    void searchIgnoringCase();
     void searchManyItems();
     void searchLastItemSlow();
     void copyItems();

@@ -208,6 +208,14 @@ void CoreTests::searchAccented()
     WAIT_ON_OUTPUT("testSelected", QByteArray(clipboardTabName) + " 1 1\n");
 }
 
+void CoreTests::searchIgnoringCase()
+{
+    // The search text is not a regular expression by default.
+    RUN("add" << "ÄÖ (A.B)*" << "axb", "");
+    RUN("filter" << "äö (a.b)*", "");
+    WAIT_ON_OUTPUT("testSelected", QByteArray(clipboardTabName) + " 1 1\n");
+}
+
 void CoreTests::searchManyItems()
 {
     RUN("config"
