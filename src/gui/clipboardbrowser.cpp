@@ -1265,6 +1265,8 @@ void ClipboardBrowser::filterItems(const ItemFilterPtr &filter)
         if (currentRow != -1)
             setCurrent(currentRow);
 
+        m_filterUpdateTimer.invalidate();
+        m_filterPendingShow.clear();
         filterBatch(++m_lastFilterId, index(0));
     } else {
         // Show all items if filter is cleared or invalid.
@@ -1298,7 +1300,15 @@ void ClipboardBrowser::filterBatch(int filterId, const QPersistentModelIndex &la
     const int filterID = ++m_lastFilterId;
     int row = lastIndex.row();
     for ( ; row < length(); ++row ) {
-        const bool shown = !isRowHidden(row) || !hideFiltered(row);
+        bool shown = !isRowHidden(row);
+        if ( !shown && !isFiltered(row) ) {
+            // Showing a row lays out the whole list again, so collect matching
+            // rows and show them together (see below).
+            shown = true;
+            m_filterPendingShow.append( index(row) );
+            if (noCurrent)
+                setRowHidden(row, false);
+        }
         if (shown && noCurrent) {
             noCurrent = false;
             setCurrent(row);
@@ -1314,10 +1324,22 @@ void ClipboardBrowser::filterBatch(int filterId, const QPersistentModelIndex &la
         }
     }
 
-    d.updateAllRows();
-    preloadCurrentPage();
+    // Updating the list is O(number of items). Doing that after every slice
+    // makes filtering quadratic, so do it a few times per second and at the end.
+    constexpr int updateIntervalMs = 250;
+    const bool finished = row >= length();
+    if ( finished || !m_filterUpdateTimer.isValid() || m_filterUpdateTimer.hasExpired(updateIntervalMs) ) {
+        for (const QPersistentModelIndex &ind : std::as_const(m_filterPendingShow)) {
+            if ( ind.isValid() )
+                setRowHidden(ind.row(), false);
+        }
+        m_filterPendingShow.clear();
+        d.updateAllRows();
+        preloadCurrentPage();
+        m_filterUpdateTimer.start();
+    }
 
-    if (row >= length())
+    if (finished)
         log("Filtering: Finished", LogDebug);
 
     const int percentCompleted = (row * 100) / length();

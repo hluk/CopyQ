@@ -10,6 +10,7 @@
 #include "item/itemfilter.h"
 #include "item/itemwidget.h"
 
+#include <QElapsedTimer>
 #include <QListView>
 #include <QPointer>
 #include <QTimer>
@@ -402,4 +403,6 @@ class ClipboardBrowser final : public QListView
         bool m_selectNewItems = false;
 
         int m_lastFilterId = 0;
+        QElapsedTimer m_filterUpdateTimer;
+        QVector<QPersistentModelIndex> m_filterPendingShow;
 };
