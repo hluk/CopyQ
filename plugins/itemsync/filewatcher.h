@@ -53,6 +53,17 @@ QDataStream &operator<<(QDataStream &out, SyncDataFile value);
 QDataStream &operator>>(QDataStream &in, SyncDataFile &value);
 void registerSyncDataFileConverter();
 
+/**
+ * Return a copy of `itemData` in which any lazy SyncDataFile values are
+ * replaced by their in-memory content (read from their sync files).
+ *
+ * This is needed before the data is handed to another process (for
+ * example the clipboard provider) or before the item is moved, because
+ * moving items in a synchronized tab renames the sync files, which
+ * would invalidate the paths referenced by SyncDataFile values.
+ */
+QVariantMap materializeSyncDataFiles(const QVariantMap &itemData);
+
 class FileWatcher final : public QObject {
 public:
     static QString getBaseName(const QModelIndex &index);
