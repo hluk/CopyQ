@@ -5,7 +5,11 @@ Packages and installation files are available at `Releases page <https://github.
 
 Alternatively, you can install the app with one of the following methods:
 
-On **Windows**, you can install `Chocolatey package <https://chocolatey.org/packages/copyq>`__.
+On **Windows**, you can install the `Chocolatey package
+<https://chocolatey.org/packages/copyq>`__ or use `WinGet
+<https://learn.microsoft.com/windows/package-manager/winget/>`__::
+
+    winget install --id hluk.CopyQ
 
 On **macOS** (13 and above), you can use `Homebrew <https://brew.sh/>`__ to install the app
 (also see the problem in the next section):
