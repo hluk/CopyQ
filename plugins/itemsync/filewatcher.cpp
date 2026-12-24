@@ -470,16 +470,30 @@ QStringList listFiles(const QDir &dir)
 }
 
 /// Return true only if no file name in @a fileNames starts with @a baseName.
-bool isUniqueBaseName(const QString &baseName, const QDir &dir,
-                      const QSet<QString> &baseNames = {})
+bool isUniqueBaseName(const QString &baseName, const QDir &dir, const QSet<QString> &baseNames,
+                      const QString &extension, bool escapeWildcards)
 {
     if ( baseNames.contains(baseName) )
         return false;
 
     const QFileInfo info(dir.absoluteFilePath(baseName));
-    const QString pattern = info.fileName() + QLatin1Char('*');
+    const QString fileName = info.fileName();
+    QStringList patterns( fileName + QLatin1Char('*') );
+    if (escapeWildcards) {
+        // "[1]" in a pattern matches only "1", so also search for the files
+        // that would be replaced.
+        static const QRegularExpression wildcards(QStringLiteral("([[?*])"));
+        const QString literalName = QString(fileName + extension)
+            .replace(wildcards, QStringLiteral("[\\1]"));
+        if ( extension.isEmpty() ) {
+            for (const char *suffix : {"", ".*", "_note.txt", "_copyq.dat", "_inkscape.svg"})
+                patterns.append( literalName + QLatin1String(suffix) );
+        } else {
+            patterns.append(literalName);
+        }
+    }
     QDir parentDir = info.dir();
-    parentDir.setNameFilters({pattern});
+    parentDir.setNameFilters(patterns);
     return parentDir.isEmpty();
 }
 
@@ -609,7 +623,7 @@ void rebaseSyncDataFilePaths(QVariantMap *itemData, const QVariantMap &mimeToExt
 
 bool renameToUnique(
         const QDir &dir, const QSet<QString> &baseNames, QString *name,
-        const QList<FileFormat> &formatSettings)
+        const QList<FileFormat> &formatSettings, const QString &extension = QString())
 {
     if ( name->isEmpty() ) {
         const auto dateFormat = QStringLiteral("yyyyMMddhhmmsszzz");
@@ -622,9 +636,6 @@ bool renameToUnique(
                        QLatin1String("_") );
         name->remove( QRegularExpression(QLatin1String(R"(\n|\r)")) );
     }
-
-    if ( isUniqueBaseName(*name, dir, baseNames) )
-        return true;
 
     QString ext;
     QString baseName;
@@ -644,9 +655,16 @@ bool renameToUnique(
         baseName.append('-');
     }
 
+    // Longer names may not have enough space for a number and file extension
+    // (usual limit is 255 bytes).
+    const bool escapeWildcards = (baseName + ext).toUtf8().size() <= 230;
+
+    if ( isUniqueBaseName(*name, dir, baseNames, extension, escapeWildcards) )
+        return true;
+
     for (int counter = 0; counter < 99999; ++counter) {
         *name = baseName + QStringLiteral("%1").arg(++i, fieldWidth, 10, QLatin1Char('0')) + ext;
-        if ( isUniqueBaseName(*name, dir, baseNames) )
+        if ( isUniqueBaseName(*name, dir, baseNames, extension, escapeWildcards) )
             return true;
     }
 
@@ -1384,7 +1402,7 @@ bool FileWatcher::copyFilesFromUriList(const QByteArray &uriData, int targetRow,
         getBaseNameAndExtension( QFileInfo(f).fileName(), &baseName, &extName,
                                  m_formatSettings );
 
-        if ( !renameToUnique(m_dir, baseNames, &baseName, m_formatSettings) )
+        if ( !renameToUnique(m_dir, baseNames, &baseName, m_formatSettings, extName) )
             continue;
 
         const QString targetFilePath = m_dir.absoluteFilePath(baseName + extName);
