@@ -12,7 +12,6 @@ const QLatin1String mimeUriList("text/uri-list");
 const QLatin1String mimeWindowTitle(COPYQ_MIME_PREFIX "owner-window-title");
 const QLatin1String mimeItems(COPYQ_MIME_PREFIX "item");
 const QLatin1String mimeItemNotes(COPYQ_MIME_PREFIX "item-notes");
-const QLatin1String mimePinned(COPYQ_MIME_PREFIX "item-pinned");
 const QLatin1String mimeIcon(COPYQ_MIME_PREFIX "item-icon");
 const QLatin1String mimeOwner(COPYQ_MIME_PREFIX "owner");
 const QLatin1String mimeClipboardMode(COPYQ_MIME_PREFIX "clipboard-mode");

@@ -112,21 +112,18 @@ class ClipboardBrowser final : public QListView
                 int row = 0 //!< Target row for the new item (negative to append item).
                 );
 
-        enum class AddMode { Normal, Paste };
-
         /**
          * Add new item to the browser.
          * @a item is automatically deleted after it's no longer needed.
          */
         bool add(
                 const QVariantMap &data, //!< Data for new item.
-                int row = 0, //!< Target row for the new item (negative to append item).
-                AddMode mode = AddMode::Normal
+                int row = 0 //!< Target row for the new item (negative to append item).
                 );
 
         bool addReversed(const QVector<QVariantMap> &dataList, int row);
 
-        bool addAndSelect(const QVariantMap &data, int row, AddMode mode = AddMode::Normal);
+        bool addAndSelect(const QVariantMap &data, int row);
 
         /**
          * Add item and remove duplicates.

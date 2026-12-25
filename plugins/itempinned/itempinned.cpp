@@ -5,7 +5,6 @@
 #include "common/command.h"
 #include "common/contenttype.h"
 #include "common/display.h"
-#include "common/mimetypes.h"
 #include "gui/fromiconid.h"
 
 #include <QApplication>
@@ -17,6 +16,8 @@
 #include <algorithm>
 
 namespace {
+
+const QLatin1String mimePinned("application/x-copyq-item-pinned");
 
 bool isPinned(const QModelIndex &index)
 {
@@ -155,6 +156,13 @@ ItemPinnedSaver::ItemPinnedSaver(QAbstractItemModel *model, const ItemSaverPtr &
              this, &ItemPinnedSaver::onDataChanged );
 
     updateLastPinned( 0, m_model->rowCount() );
+}
+
+QVariantMap ItemPinnedSaver::copyItem(const QAbstractItemModel &model, const QVariantMap &itemData)
+{
+    auto data = ItemSaverWrapper::copyItem(model, itemData);
+    data.remove(mimePinned);
+    return data;
 }
 
 bool ItemPinnedSaver::canRemoveItems(const QList<QModelIndex> &indexList, QString *error)

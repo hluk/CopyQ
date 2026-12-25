@@ -4420,7 +4420,7 @@ void MainWindow::pasteItems()
     QModelIndexList list = c->selectionModel()->selectedIndexes();
     std::sort( list.begin(), list.end() );
     const int row = list.isEmpty() ? 0 : list.first().row();
-    c->addAndSelect( cloneData(data), row, ClipboardBrowser::AddMode::Paste );
+    c->addAndSelect( cloneData(data), row );
 }
 
 void MainWindow::copyItems()
