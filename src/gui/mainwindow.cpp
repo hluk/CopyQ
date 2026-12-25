@@ -2182,14 +2182,11 @@ void MainWindow::activateMenuItem(ClipboardBrowserPlaceholder *placeholder, cons
 {
     QVariantMap clipboardData = data;
 
-    if ( m_sharedData->moveItemOnReturnKey ) {
-        const auto itemHash = ::hash(data);
-        if (placeholder) {
-            ClipboardBrowser *c = placeholder->createBrowser();
-            if (c) {
-                clipboardData = c->copyData(data);
-                c->moveToTop(itemHash);
-            }
+    if (placeholder) {
+        if (auto *browser = placeholder->createBrowser()) {
+            clipboardData = browser->copyData(data);
+            if ( m_sharedData->moveItemOnReturnKey )
+                browser->moveToTop( ::hash(data) );
         }
     }
 

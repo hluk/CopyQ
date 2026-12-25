@@ -613,6 +613,14 @@ void ItemSyncTests::largeItemToClipboardAfterMove()
     RUN(args << "read(0).length + ',' + read(1).length", "3072,4096\n");
     WAIT_ON_OUTPUT("clipboard().length", "3072\n");
     RUN("clipboard() == 'B'.repeat(3072)", "true\n");
+
+    RUN("config" << "move" << "false", "false\n");
+    RUN("menu" << tab1, "");
+    KEYS(menuId << "END" << "ENTER");
+    KEYS(clipboardBrowserId);
+    WAIT_ON_OUTPUT("clipboard().length", "4096\n");
+    RUN("clipboard() == 'A'.repeat(4096)", "true\n");
+    RUN(args << "read(0).length + ',' + read(1).length", "3072,4096\n");
 }
 
 void ItemSyncTests::notes()
