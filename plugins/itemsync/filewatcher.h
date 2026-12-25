@@ -64,6 +64,9 @@ public:
      */
     static bool isOwnBaseName(const QString &baseName);
 
+    /** Replace lazy file-backed values with their current file contents. */
+    static void materializeItemData(QVariantMap *itemData);
+
     static void removeFilesForRemovedIndexes(
         const QString &tabPath, const QList<QPersistentModelIndex> &indexes,
         bool ownOnly = false);

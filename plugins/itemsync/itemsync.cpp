@@ -484,6 +484,10 @@ QVariantMap ItemSyncSaver::copyItem(const QAbstractItemModel &, const QVariantMa
             copiedItemData[format] = it.value();
     }
 
+    // Copies can outlive the synchronized files (for example when moving an
+    // item renames the files before a clipboard provider process reads them).
+    FileWatcher::materializeItemData(&copiedItemData);
+
     copiedItemData.insert(mimeSyncPath, m_tabPath);
 
     // Add text/uri-list if no data are present.

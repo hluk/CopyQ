@@ -15,6 +15,7 @@
 #include <QLoggingCategory>
 #include <QMimeData>
 #include <QRegularExpression>
+#include <QSharedPointer>
 #include <QUrl>
 #include <QThread>
 
@@ -122,34 +123,37 @@ public:
     SyncDataFile() = default;
 
     explicit SyncDataFile(const QString &path, const QString &format = QString())
-        : m_path(path)
+        : m_path(QSharedPointer<QString>::create(path))
         , m_format(format)
     {}
 
-    const QString &path() const { return m_path; }
-    void setPath(const QString &path) { m_path = path; }
+    const QString &path() const { return *m_path; }
+    void setPath(const QString &path) { m_path = QSharedPointer<QString>::create(path); }
+
+    // In-memory copies still refer to this file after a rename.
+    void relocate(const QString &path) { *m_path = path; }
 
     const QString &format() const { return m_format; }
     void setFormat(const QString &format) { m_format = format; }
 
     qint64 size() const {
-        QFileInfo f(m_path);
+        QFileInfo f(path());
         return f.size();
     }
 
     QString toString() const {
         if ( m_format.isEmpty() )
-            return m_path;
+            return path();
 
-        return QStringLiteral("%1\n%2").arg(m_path, m_format);
+        return QStringLiteral("%1\n%2").arg(path(), m_format);
     }
 
     QByteArray readAll() const
     {
-        QFile f(m_path);
+        QFile f(path());
         const bool opened = retryFileOp([&f]{ return f.open(QIODevice::ReadOnly); }, "open for reading", f, /*retryCount=*/0);
         if (!opened) {
-            logFailedToOpenForReading(m_path, f.errorString());
+            logFailedToOpenForReading(path(), f.errorString());
             return QByteArray();
         }
 
@@ -160,7 +164,7 @@ public:
         QVariantMap dataMap;
         if ( !deserializeData(&stream, &dataMap) ) {
             qCCritical(fileWatcher)
-                << "Failed to read file" << m_path << f.errorString();
+                << "Failed to read file" << path() << f.errorString();
             return QByteArray();
         }
 
@@ -168,12 +172,12 @@ public:
     }
 
     bool operator==(const SyncDataFile &other) const {
-        return m_path == other.m_path
+        return path() == other.path()
             && m_format == other.m_format;
     }
 
 private:
-    QString m_path;
+    QSharedPointer<QString> m_path = QSharedPointer<QString>::create();
     QString m_format;
 };
 Q_DECLARE_METATYPE(SyncDataFile)
@@ -198,6 +202,15 @@ void registerSyncDataFileConverter()
     QMetaType::registerConverter(&SyncDataFile::readAll);
     QMetaType::registerConverter(&SyncDataFile::toString);
     qRegisterMetaType<SyncDataFile>("SyncDataFile");
+}
+
+void FileWatcher::materializeItemData(QVariantMap *itemData)
+{
+    const int syncDataFileType = qMetaTypeId<SyncDataFile>();
+    for (auto it = itemData->begin(); it != itemData->end(); ++it) {
+        if (it.value().typeId() == syncDataFileType)
+            it.value() = it.value().value<SyncDataFile>().readAll();
+    }
 }
 
 struct Ext {
@@ -580,7 +593,9 @@ int variantTypeId(const QVariant &value)
     return value.typeId();
 }
 
-void rebaseSyncDataFilePaths(QVariantMap *itemData, const QVariantMap &mimeToExtension, const QString &oldBasePath, const QString &newBasePath)
+void rebaseSyncDataFilePaths(
+        QVariantMap *itemData, const QVariantMap &mimeToExtension,
+        const QString &oldBasePath, const QString &newBasePath, bool moved)
 {
     const QString dataExt = mimeToExtension.value(mimeUnknownFormats).toString();
     const int syncDataFileType = qMetaTypeId<SyncDataFile>();
@@ -602,7 +617,10 @@ void rebaseSyncDataFilePaths(QVariantMap *itemData, const QVariantMap &mimeToExt
             newPath = newBasePath + ext;
         }
 
-        syncDataFile.setPath(newPath);
+        if (moved)
+            syncDataFile.relocate(newPath);
+        else
+            syncDataFile.setPath(newPath);
         it.value() = QVariant::fromValue(syncDataFile);
     }
 }
@@ -1296,7 +1314,8 @@ bool FileWatcher::renameMoveCopy(
                 }
             }
 
-            rebaseSyncDataFilePaths(&itemData, mimeToExtension, oldBasePath, newBasePath);
+            const bool moved = syncPath.isEmpty() && !olderBaseName.isEmpty();
+            rebaseSyncDataFilePaths(&itemData, mimeToExtension, oldBasePath, newBasePath, moved);
             itemData.remove(mimeSyncPath);
             itemData.insert(mimeBaseName, baseName);
             updateIndexData(index, &itemData);
