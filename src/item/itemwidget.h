@@ -28,7 +28,7 @@ using ItemSaverPtr = std::shared_ptr<ItemSaverInterface>;
 class ItemScriptableFactoryInterface;
 using ItemScriptableFactoryPtr = std::shared_ptr<ItemScriptableFactoryInterface>;
 
-#define COPYQ_PLUGIN_ITEM_LOADER_ID "com.github.hluk.copyq.itemloader/17.0.0"
+#define COPYQ_PLUGIN_ITEM_LOADER_ID "com.github.hluk.copyq.itemloader/18.0.0"
 
 /**
  * Handles item in list.
@@ -208,6 +208,9 @@ public:
     virtual QVariantMap copyItem(const QAbstractItemModel &model, const QVariantMap &itemData);
 
     virtual void setFocus(bool focus);
+
+    // Prepare a deserialized item for insertion from the clipboard.
+    virtual void prepareForPaste(QVariantMap *) {}
 
     ItemSaverInterface(const ItemSaverInterface &) = delete;
     ItemSaverInterface &operator=(const ItemSaverInterface &) = delete;

@@ -21,6 +21,8 @@ public:
 
     void setFocus(bool focus) override;
 
+    void prepareForPaste(QVariantMap *data) override;
+
 protected:
     ItemSaverInterface *wrapped() const { return m_saver.get(); }
 

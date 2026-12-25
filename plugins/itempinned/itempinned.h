@@ -63,6 +63,8 @@ class ItemPinnedSaver final : public QObject, public ItemSaverWrapper
 public:
     ItemPinnedSaver(QAbstractItemModel *model, const ItemSaverPtr &saver);
 
+    void prepareForPaste(QVariantMap *data) override;
+
     bool canRemoveItems(const QList<QModelIndex> &indexList, QString *error) override;
 
     bool canDropItem(const QModelIndex &index) override;

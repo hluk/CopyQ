@@ -1597,7 +1597,7 @@ bool ClipboardBrowser::add(const QString &txt, int row)
     return add( createDataMap(mimeText, txt), row );
 }
 
-bool ClipboardBrowser::add(const QVariantMap &data, int row)
+bool ClipboardBrowser::add(const QVariantMap &data, int row, AddMode mode)
 {
     if ( !isLoaded() )
         return false;
@@ -1612,6 +1612,8 @@ bool ClipboardBrowser::add(const QVariantMap &data, int row)
         while ( !stream.atEnd() ) {
             QVariantMap dataMap;
             stream >> dataMap;
+            if (mode == AddMode::Paste && m_itemSaver)
+                m_itemSaver->prepareForPaste(&dataMap);
             dataList.append(dataMap);
         }
 
@@ -1660,10 +1662,10 @@ bool ClipboardBrowser::addReversed(const QVector<QVariantMap> &dataList, int row
     return true;
 }
 
-bool ClipboardBrowser::addAndSelect(const QVariantMap &data, int row)
+bool ClipboardBrowser::addAndSelect(const QVariantMap &data, int row, AddMode mode)
 {
     m_selectNewItems = true;
-    bool added = add(data, row);
+    bool added = add(data, row, mode);
     m_selectNewItems = false;
     return added;
 }
