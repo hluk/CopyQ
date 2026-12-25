@@ -4,6 +4,7 @@
 #include "tests.h"
 
 #include "common/commandstatus.h"
+#include "common/settings.h"
 
 #include <QRegularExpression>
 #include <QStandardPaths>
@@ -307,4 +308,31 @@ void CoreTests::tabEncryptionChangePassword()
 #else
     SKIP("Encryption support not built-in");
 #endif
+}
+
+void CoreTests::tabEncryptionTemporaryTab()
+{
+    {
+        Settings settings;
+        settings.setValue("Options/tabs", QStringList{"temp1", clipboardTabName});
+        settings.beginWriteArray("Tabs");
+        settings.setArrayIndex(0);
+        settings.setValue("name", "temp1");
+        settings.setValue("store_items", false);
+        settings.endArray();
+    }
+
+    // Enabling encryption also reloads the configuration.
+    RUN("config" << "encrypt_tabs" << "true", "true\n");
+    RUN("tab", "temp1\n" + QString(clipboardTabName) + "\n");
+
+    const Args args = Args("tab") << "temp1" << "separator" << " ";
+    RUN(args << "add" << "B" << "A", "");
+    RUN(args << "read" << "0" << "1", "A B");
+
+    // Items of a tab which is not stored are kept in memory when the tab is
+    // reloaded on configuration change.
+    RUN("config('maxitems', 11)", "11\n");
+    RUN(args << "size", "2\n");
+    RUN(args << "read" << "0" << "1", "A B");
 }

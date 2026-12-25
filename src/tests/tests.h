@@ -373,6 +373,7 @@ private slots:
     void tabEncryptionPasswordAbortRetry();
     void tabEncryptionLargeItems();
     void tabEncryptionChangePassword();
+    void tabEncryptionTemporaryTab();
 
     void exportImportNoPasswordTab();
     void exportImportNoPasswordSettingsOnly();

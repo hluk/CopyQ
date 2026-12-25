@@ -1733,7 +1733,7 @@ bool ClipboardBrowser::loadItems(const QByteArray &itemData)
 
     if ( !itemData.isEmpty() ) {
         QDataStream stream(itemData);
-        deserializeData(&m, &stream);
+        deserializeData(&m, &stream, &m_sharedData->encryptionKey);
     }
 
     d.rowsInserted(QModelIndex(), 0, m.rowCount());
