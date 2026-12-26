@@ -291,6 +291,19 @@ void CoreTests::action()
     RUN(args << "read" << "0" << "1" << "2", "C\nB\nA");
 }
 
+void CoreTests::actionFailedNotificationTitle()
+{
+    // The title of the error notification (also logged) shows the command
+    // as it is, without escaping ampersands as in menu labels.
+    const auto expectedLog =
+        R"(^.*: Command \W*copyq fail Save & upload\W*: Exit code: 10 \| .*$)";
+    const auto logsBefore = count(splitLines(readLogFile(maxReadLogSize)), expectedLog);
+
+    m_test->ignoreErrors(QRegularExpression("Exit code: 10"));
+    RUN("action" << "copyq fail 'Save & upload'" << "", "");
+    QTRY_VERIFY( count(splitLines(readLogFile(maxReadLogSize)), expectedLog) > logsBefore );
+}
+
 void CoreTests::renameTab()
 {
     const QString tab1 = testTab(1);
