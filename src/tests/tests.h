@@ -176,6 +176,7 @@ private slots:
     void moveItems();
     void deleteItems();
     void searchItems();
+    void searchOnEnter();
     void searchItemsAndSelect();
     void searchItemsAndCopy();
     void searchRowNumber();

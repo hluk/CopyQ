@@ -126,6 +126,10 @@ struct show_simple_items : Config<bool> {
     static Value defaultValue() { return false; }
 };
 
+struct filter_on_enter : Config<bool> {
+    static QString name() { return QStringLiteral("filter_on_enter"); }
+};
+
 struct number_search : Config<bool> {
     static QString name() { return QStringLiteral("number_search"); }
     static Value defaultValue() { return false; }

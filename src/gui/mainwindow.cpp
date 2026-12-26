@@ -4192,7 +4192,7 @@ void MainWindow::enterSearchMode(const QString &txt)
 {
     ui->searchBar->show();
     ui->searchBar->setFocus(Qt::ShortcutFocusReason);
-    ui->searchBar->setText(txt);
+    ui->searchBar->setFilterText(txt);
 
     auto c = browser();
     if (c)

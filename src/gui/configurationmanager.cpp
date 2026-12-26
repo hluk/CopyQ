@@ -277,6 +277,7 @@ void ConfigurationManager::initOptions()
     bind<Config::edit_ctrl_return>(m_tabHistory->checkBoxEditCtrlReturn);
     bind<Config::show_simple_items>(m_tabHistory->checkBoxShowSimpleItems);
     bind<Config::number_search>(m_tabHistory->checkBoxNumberSearch);
+    bind<Config::filter_on_enter>(m_tabHistory->checkBoxFilterOnEnter);
     bind<Config::move>(m_tabHistory->checkBoxMove);
     bind<Config::check_clipboard>(m_tabGeneral->checkBoxClip);
     bind<Config::confirm_exit>(m_tabGeneral->checkBoxConfirmExit);
