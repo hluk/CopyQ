@@ -118,6 +118,13 @@ import and select what to import.
 
     Import will not overwrite existing tabs and commands but create new ones.
 
+    If an imported tab has more items than the maximum number of items allowed
+    in Preferences (``Ctrl+P``), the limit is raised for that tab only. To lower
+    it to the default limit again, set the maximum number of items for the tab
+    to "default" in "Tabs" tab in Preferences. If it already says "default",
+    change it to a number and back. Items over the default limit are then
+    removed.
+
 Alternatively you can use command line for export and import everything
 (selection dialogs won't be opened).
 

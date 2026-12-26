@@ -36,14 +36,24 @@ private:
 
         widget->setTabName(m_tabProperties.name);
         widget->setIconName(m_tabProperties.iconName);
-        widget->setMaxItemCount(m_tabProperties.maxItemCount);
+        // Show the limit raised by import if it is higher than the tab's own or the default limit.
+        const int ownLimit = m_tabProperties.maxItemCount;
+        const int raisedLimit = m_tabProperties.raisedLimit;
+        const int limit = ownLimit > 0 ? ownLimit : AppConfig().option<Config::maxitems>();
+        const int shownLimit = raisedLimit > limit ? raisedLimit : ownLimit;
+        widget->setMaxItemCount(shownLimit);
         widget->setStoreItems(m_tabProperties.storeItems);
         widget->setEncryptedExpireSeconds(m_tabProperties.encryptedExpireSeconds);
 
         QObject::connect( widget, &TabPropertiesWidget::iconNameChanged,
                           [this](const QString &icon) { m_tabProperties.iconName = icon; } );
         QObject::connect( widget, &TabPropertiesWidget::maxItemCountChanged,
-                          [this](int count) { m_tabProperties.maxItemCount = count; } );
+                          [this, ownLimit, raisedLimit, shownLimit](int count) {
+                              // Keep the raised limit if the number is changed and set back.
+                              const bool isRaised = count == raisedLimit && count == shownLimit;
+                              m_tabProperties.maxItemCount = isRaised ? ownLimit : count;
+                              m_tabProperties.raisedLimit = isRaised ? raisedLimit : 0;
+                          } );
         QObject::connect( widget, &TabPropertiesWidget::storeItemsChanged,
                           [this](bool store) { m_tabProperties.storeItems = store; } );
         QObject::connect( widget, &TabPropertiesWidget::encryptedExpireSecondsChanged,

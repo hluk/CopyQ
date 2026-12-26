@@ -14,6 +14,7 @@ constexpr auto optionEncryptedExpireSeconds = "encrypted_expire_seconds";
 
 struct Tabs::PrivateData {
     QHash<QString, TabProperties> tabs;
+    QVariantMap raisedLimits;
 };
 
 Tabs::Tabs()
@@ -39,6 +40,9 @@ Tabs::Tabs()
 
         setTabProperties(properties);
     }
+    settings.endArray();
+
+    m_data->raisedLimits = settings.value(optionRaisedLimits).toMap();
 }
 
 Tabs::~Tabs() = default;
@@ -47,11 +51,13 @@ Tabs::Tabs(const Tabs &other)
     : m_data(new PrivateData())
 {
     m_data->tabs = other.m_data->tabs;
+    m_data->raisedLimits = other.m_data->raisedLimits;
 }
 
 Tabs &Tabs::operator=(const Tabs &other)
 {
     m_data->tabs = other.m_data->tabs;
+    m_data->raisedLimits = other.m_data->raisedLimits;
     return *this;
 }
 
@@ -61,6 +67,7 @@ void Tabs::setTabProperties(const TabProperties &tabProperties)
         return;
 
     m_data->tabs[tabProperties.name] = tabProperties;
+    m_data->raisedLimits[tabProperties.name] = tabProperties.raisedLimit;
 }
 
 void Tabs::save(QSettings *settings, const QStringList &tabs)
@@ -90,11 +97,29 @@ void Tabs::save(QSettings *settings, const QStringList &tabs)
     }
 
     settings->endArray();
+
+    saveRaisedLimits(settings, tabs);
+}
+
+void Tabs::saveRaisedLimits(QSettings *settings, const QStringList &tabs) const
+{
+    QVariantMap raisedLimits;
+    for (const auto &name : tabs) {
+        const int raisedLimit = m_data->raisedLimits.value(name).toInt();
+        if (raisedLimit > 0)
+            raisedLimits[name] = raisedLimit;
+    }
+
+    if (raisedLimits.isEmpty())
+        settings->remove(optionRaisedLimits);
+    else
+        settings->setValue(optionRaisedLimits, raisedLimits);
 }
 
 TabProperties Tabs::tabProperties(const QString &name) const
 {
     TabProperties tab = m_data->tabs.value(name);
     tab.name = name;
+    tab.raisedLimit = m_data->raisedLimits.value(name).toInt();
     return tab;
 }
