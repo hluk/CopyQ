@@ -868,9 +868,10 @@ private:
 
 int main(int argc, char **argv)
 {
-    if (argc == 2 && qstrcmp(argv[1], "--action-wait-helper") == 0) {
+    if (argc == 3 && qstrcmp(argv[1], "--action-wait-helper") == 0) {
+        const int delay = qBound(0, QByteArray(argv[2]).toInt(), 30000);
         QCoreApplication app(argc, argv);
-        QTimer::singleShot(30000, &app, &QCoreApplication::quit);
+        QTimer::singleShot(delay, &app, &QCoreApplication::quit);
         return QCoreApplication::exec();
     }
 

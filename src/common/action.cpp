@@ -8,6 +8,7 @@
 #include "item/serialize.h"
 
 #include <QCoreApplication>
+#include <QDeadlineTimer>
 #include <QDir>
 #include <QEventLoop>
 #include <QLoggingCategory>
@@ -291,16 +292,36 @@ void Action::start()
     }
 }
 
+bool Action::waitForProcesses(int msecs)
+{
+    // Finishing one command can start the next. Share the timeout across them.
+    const QPointer<Action> self(this);
+    const QDeadlineTimer deadline(msecs);
+    while (self && isRunning() && !deadline.hasExpired()) {
+        if (!m_processes.back()->waitForFinished(static_cast<int>(deadline.remainingTime())))
+            break;
+    }
+    return !self || !isRunning();
+}
+
 bool Action::waitForFinished(int msecs)
 {
     if ( !isRunning() )
         return true;
 
-    // Dispatching events can re-enter the caller for the same action.
-    if (m_waitLoop)
-        return false;
-
     QPointer<QObject> self(this);
+    if (m_waitLoop) {
+        // Dispatching another clipboard request here can re-enter the same
+        // timed wait again. Only wait for the child process in that case.
+        if (msecs >= 0)
+            return waitForProcesses(msecs);
+
+        // An unbounded wait may depend on queued input or IPC to finish.
+        while (self && isRunning())
+            m_waitLoop->processEvents(QEventLoop::WaitForMoreEvents);
+        return true;
+    }
+
     QEventLoop loop;
     // QPointer clears itself when the local loop goes out of scope.
     m_waitLoop = &loop;

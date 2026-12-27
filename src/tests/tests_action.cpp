@@ -4,6 +4,7 @@
 #include "common/action.h"
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QPointer>
 #include <QTest>
 #include <QTimer>
@@ -14,11 +15,11 @@ namespace {
 
 void startWaitingAction(Action *action)
 {
-    // A bounded child process which does not start a CopyQ server or access
-    // the clipboard. The tests explicitly stop it after exercising the wait.
+    // A bounded child process that never starts a server or accesses the clipboard.
     action->setCommand(QStringList{
         QCoreApplication::applicationFilePath(),
         QStringLiteral("--action-wait-helper"),
+        QStringLiteral("30000"),
     });
     action->start();
 }
@@ -31,31 +32,75 @@ ActionTests::ActionTests(const TestInterfacePtr &, QObject *parent)
     setProperty("CopyQ_test_id", QStringLiteral("action"));
 }
 
-void ActionTests::reentrantWaitDoesNotProcessEvents() const
+void ActionTests::reentrantWaitTimesOut() const
 {
     Action action;
     startWaitingAction(&action);
     QVERIFY(action.isRunning());
 
     QObject callbackContext;
-    bool entered = false;
+    qint64 elapsed = -1;
     bool nestedResult = true;
     bool processedEvent = false;
     bool nestedWaitProcessedEvents = false;
-    QTimer::singleShot(0, &callbackContext, [&action, &callbackContext, &entered,
+    QTimer::singleShot(0, &callbackContext, [&action, &callbackContext, &elapsed,
             &nestedResult, &processedEvent, &nestedWaitProcessedEvents] {
-        entered = true;
         QTimer::singleShot(0, &callbackContext, [&processedEvent] { processedEvent = true; });
+        QElapsedTimer timer;
+        timer.start();
         nestedResult = action.waitForFinished(100);
+        elapsed = timer.elapsed();
         nestedWaitProcessedEvents = processedEvent;
         action.requestKill();
     });
 
     const bool finished = action.waitForFinished(5000);
-    QVERIFY(entered);
+    // Allow for timer granularity, but reject an immediate failure on re-entry.
+    QVERIFY(elapsed >= 50);
     QVERIFY(!nestedResult);
     QVERIFY(!nestedWaitProcessedEvents);
     QVERIFY(finished);
+}
+
+void ActionTests::reentrantWaitFinishesNormally() const
+{
+    Action action;
+    // The first child exiting must not end the wait for the whole action.
+    action.setCommand(
+        QStringLiteral("%1 --action-wait-helper 200; %1 --action-wait-helper 50"),
+        {QCoreApplication::applicationFilePath()});
+    action.start();
+    QVERIFY(action.isRunning());
+
+    bool nestedResult = false;
+    QTimer::singleShot(0, &action, [&action, &nestedResult] {
+        nestedResult = action.waitForFinished(5000) && !action.isRunning();
+    });
+
+    QVERIFY(action.waitForFinished(5000));
+    QVERIFY(nestedResult);
+    QVERIFY(!action.actionFailed());
+    QCOMPARE(action.exitCode(), 0);
+}
+
+void ActionTests::unboundedReentrantWaitHandlesEvents() const
+{
+    Action action;
+    startWaitingAction(&action);
+    QVERIFY(action.isRunning());
+
+    bool nestedResult = false;
+    bool killRequested = false;
+    QTimer::singleShot(0, &action, [&action, &nestedResult, &killRequested] {
+        QTimer::singleShot(0, &action, [&action, &killRequested] {
+            killRequested = true;
+            action.requestKill();
+        });
+        nestedResult = action.waitForFinished() && killRequested && !action.isRunning();
+    });
+
+    QVERIFY(action.waitForFinished(5000));
+    QVERIFY(nestedResult);
 }
 
 void ActionTests::timeoutAllowsAnotherWait() const

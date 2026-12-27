@@ -58,7 +58,7 @@ public:
     /** Execute command. */
     void start();
 
-    /** Return false on timeout or if already waiting for this running action. */
+    /** Wait until the action finishes or the timeout expires. A negative timeout waits indefinitely. */
     bool waitForFinished(int msecs = -1);
 
     bool isRunning() const;
@@ -113,6 +113,7 @@ private:
     void onBytesWritten();
 
     void closeSubCommands();
+    bool waitForProcesses(int msecs);
     void finish();
 
     QByteArray m_input;

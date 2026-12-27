@@ -11,7 +11,9 @@ public:
     explicit ActionTests(const TestInterfacePtr &test = {}, QObject *parent = nullptr);
 
 private slots:
-    void reentrantWaitDoesNotProcessEvents() const;
+    void reentrantWaitTimesOut() const;
+    void reentrantWaitFinishesNormally() const;
+    void unboundedReentrantWaitHandlesEvents() const;
     void timeoutAllowsAnotherWait() const;
     void differentActionsCanWait() const;
     void deletedWhileWaiting() const;
