@@ -29,6 +29,7 @@ private slots:
 
     void tagSelected();
     void untagSelected();
+    void toggleLastTagHidesTagActions();
 
 private:
     TestInterfacePtr m_test;

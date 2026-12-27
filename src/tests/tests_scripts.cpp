@@ -9,7 +9,9 @@
 #include "common/display.h"
 
 #include <QElapsedTimer>
+#include <QGuiApplication>
 #include <QRegularExpression>
+#include <QScreen>
 #include <QTemporaryFile>
 #include <algorithm>
 
@@ -483,15 +485,21 @@ void CoreTests::commandDialogFitsContents()
 
 void CoreTests::commandDialogRestoreGeometry()
 {
-    auto expectedSize = QByteArray::number(pointsToPixels(360)) + 'x'
-        + QByteArray::number(pointsToPixels(180));
+    // Request roughly the same widget size on every display. A fixed point
+    // size can fall below the dialog's layout minimum on low-DPI screens.
+    const auto pointsPerPixel = 72.0 / QGuiApplication::primaryScreen()->physicalDotsPerInchX();
+    const int widthPoints = qRound(384 * pointsPerPixel);
+    const int heightPoints = qRound(216 * pointsPerPixel);
+    auto expectedSize = QByteArray::number(pointsToPixels(widthPoints)) + 'x'
+        + QByteArray::number(pointsToPixels(heightPoints));
     const auto sizeScript =
         "var g = callPlugin('itemtests', 'dialogGeometry', 'dialog_saved size');"
         "print(g.width + 'x' + g.height);";
 
-    for (const auto script : {
-             "dialog('.title', 'saved size', '.width', 360, '.height', 180, 'text', 'DEFAULT')",
-             "dialog('.title', 'saved size', 'text', 'DEFAULT')"}) {
+    for (const auto &script : {
+             QStringLiteral("dialog('.title', 'saved size', '.width', %1, '.height', %2, 'text', 'DEFAULT')")
+                 .arg(widthPoints).arg(heightPoints),
+             QStringLiteral("dialog('.title', 'saved size', 'text', 'DEFAULT')")}) {
         KEYS(clipboardBrowserId);
         RUN_MULTIPLE(
             [&]{ RUN(script, "DEFAULT\n"); },

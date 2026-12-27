@@ -621,7 +621,7 @@ void X11PlatformClipboard::setData(ClipboardMode mode, const QVariantMap &dataMa
         QCoreApplication::processEvents();
 
         // WORKAROUND: XWayland on GNOME does not handle UTF-8 text properly.
-        if ( dataMap.contains(mimeTextUtf8) && qgetenv("XAUTHORITY").contains("mutter-Xwayland") ) {
+        if ( dataMap.contains(mimeTextUtf8) && X11Info::isGnomeXWayland() ) {
             auto dataMap2 = dataMap;
             dataMap2[mimeText] = dataMap[mimeTextUtf8];
             DummyClipboard::setData(mode, dataMap2);

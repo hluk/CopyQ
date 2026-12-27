@@ -457,8 +457,12 @@ void ItemTagsScriptable::untag()
         for (const auto &itemDataValue : dataValueList) {
             auto itemData = itemDataValue.toMap();
             auto itemTags = ::tags(itemData);
-            if ( removeTag(tagName, &itemTags) )
-                itemData.insert( mimeTags, itemTags.join(",") );
+            if ( removeTag(tagName, &itemTags) ) {
+                if ( itemTags.isEmpty() )
+                    itemData.remove(mimeTags);
+                else
+                    itemData.insert( mimeTags, itemTags.join(",") );
+            }
             dataList.append(itemData);
         }
 
@@ -565,7 +569,9 @@ QStringList ItemTagsScriptable::tags(int row)
 
 void ItemTagsScriptable::setTags(int row, const QStringList &tags)
 {
-    const auto value = tags.join(",");
+    QVariant value;
+    if ( !tags.isEmpty() )
+        value = tags.join(",");
     call("change", {row, mimeTags, value});
 }
 

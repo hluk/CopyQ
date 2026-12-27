@@ -11,7 +11,9 @@
 #include "itemsynctests.h"
 #include "itemtagstests.h"
 #include "tests_action.h"
+#include "tests_elidetext.h"
 #include "tests_clipboarddataguard.h"
+#include "tests_portalshortcuts.h"
 
 #include "app/app.h"
 #include "common/client_server.h"
@@ -457,10 +459,11 @@ public:
 
         m_envBeforeTest = m_env;
 
-        // Remove all configuration files and tab data.
+        // Remove configuration, tab data, and UI state.
         const auto settingsPaths = {
             settingsDirectoryPath(),
-            qEnvironmentVariable("COPYQ_SETTINGS_PATH")
+            qEnvironmentVariable("COPYQ_SETTINGS_PATH"),
+            statePath(),
         };
         for ( const auto &settingsPath : settingsPaths ) {
             Q_ASSERT( !settingsPath.isEmpty() );
@@ -468,6 +471,9 @@ public:
             const QStringList settingsFileFilters(QStringLiteral("copyq*"));
             // Omit using dangerous QDir::removeRecursively().
             for ( const auto &fileName : settingsDir.entryList(settingsFileFilters, QDir::Files) ) {
+                // Leave the migration sentinel in place.
+                if ( fileName == QLatin1String("copyq_migrated") )
+                    continue;
                 const auto path = settingsDir.absoluteFilePath(fileName);
                 QFile settingsFile(path);
                 if ( settingsFile.exists() && !settingsFile.remove() ) {
@@ -850,12 +856,14 @@ private:
     IMPL_TEST_GROUP(Core)
     IMPL_TEST_GROUP(Action)
     IMPL_TEST_GROUP(ClipboardDataGuard)
+    IMPL_TEST_GROUP(ElideText)
     IMPL_TEST_GROUP(ItemEncrypted)
     IMPL_TEST_GROUP(ItemFakeVim)
     IMPL_TEST_GROUP(ItemImage)
     IMPL_TEST_GROUP(ItemPinned)
     IMPL_TEST_GROUP(ItemSync)
     IMPL_TEST_GROUP(ItemTags)
+    IMPL_TEST_GROUP(PortalShortcuts)
 };
 
 int main(int argc, char **argv)

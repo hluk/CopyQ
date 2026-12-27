@@ -100,4 +100,14 @@ foreach(_bin ${_all_bins})
     endforeach()
 endforeach()
 
+# macdeployqt signs before the library fixups above, which invalidate its
+# ad-hoc signature. Sign the final bundle before CPack puts it in the DMG.
+execute_process(
+    COMMAND codesign --force --deep --sign - --timestamp=none "${_bundle}"
+    RESULT_VARIABLE _sign_result
+)
+if(NOT _sign_result STREQUAL "0")
+    message(FATAL_ERROR "Could not ad-hoc sign ${_bundle}: ${_sign_result}")
+endif()
+
 message(STATUS "Bundle fixup complete.")

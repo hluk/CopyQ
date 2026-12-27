@@ -311,6 +311,7 @@ private slots:
     void showHideActionHandlerDialog();
 
     void shortcutDialogAddShortcut();
+    void shortcutDialogAddKeypadShortcut();
     void shortcutDialogAddTwoShortcuts();
     void shortcutDialogChangeShortcut();
     void shortcutDialogSameShortcut();
@@ -355,6 +356,7 @@ private slots:
     void expireEncryptionPassword();
     void expireEncryptionPasswordOnConfigChange();
 
+    void tabTreeDragResize();
     void dragNDropItemOrder();
     void dragNDropItemToTabTree();
     void dragNDropTreeTab();

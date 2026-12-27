@@ -74,6 +74,8 @@ choco install copyq
 ### macOS
 
 macOS 13 and above are supported (this mainly depends on the [Qt version](https://doc.qt.io/qt-6/macos.html)).
+On Apple Silicon with macOS 14.4 or later, choose the `macos-14.4-arm64.dmg`
+release asset for the newer Qt Accessibility fix.
 
 [![Homebrew package](https://repology.org/badge/version-for-repo/homebrew_casks/copyq.svg)](https://repology.org/metapackage/copyq)
 
@@ -114,12 +116,23 @@ Install `copyq` package.
 ### Other Linux Distributions
 
 Download the latest **AppImage** from
-[GitHub Releases](https://github.com/hluk/CopyQ/releases):
+[GitHub Releases](https://github.com/hluk/CopyQ/releases), then make it executable
+and run it:
 
 ```bash
 chmod +x CopyQ-*.AppImage
 ./CopyQ-*.AppImage
 ```
+
+The AppImage does not add `copyq` to `PATH`; run the downloaded file instead.
+
+Because the AppImage is a single standalone file, upgrading or uninstalling it
+only affects the downloaded file. To upgrade it, first exit CopyQ (select
+**Exit** from the tray menu or press `Ctrl-Q` in the CopyQ window), then download
+the new AppImage and use it to replace only the specific AppImage file you
+previously downloaded. To uninstall it, exit CopyQ and remove only that specific
+downloaded AppImage file. Neither action removes CopyQ settings or clipboard
+history.
 
 Alternatively, install [Flatpak](https://flatpak.org/) and `com.github.hluk.copyq` from
 [Flathub](https://flathub.org/apps/com.github.hluk.copyq).
@@ -133,7 +146,13 @@ flatpak run com.github.hluk.copyq
 
 ## Using the App
 
-To start CopyQ, double-click the program icon or run `copyq` (on Windows, run `CopyQ.exe`, or launch it from the Start menu; no desktop icon is created by default).
+To start CopyQ, launch it from the application menu (Start menu on Windows) or
+run `copyq`.
+
+On Windows, CopyQ is not added to `PATH`, so from a terminal use the full path
+to the executable, for example `& 'C:\Program Files\CopyQ\copyq.exe'` in
+PowerShell. With the AppImage, run the downloaded `CopyQ-*.AppImage` file
+instead of `copyq`.
 
 The list with the clipboard history is accessible by clicking on the system tray icon
 or by running `copyq toggle`.

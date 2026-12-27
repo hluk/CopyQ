@@ -335,13 +335,12 @@ QString elideText(const QString &text, const QFont &font, const QString &format,
 
         if (firstLine == -1)
             firstLine = i;
+        else if (i - firstLine >= maxLines)
+            break;
 
         lastLine = i;
         if (lineIndent < commonIndent)
             commonIndent = lineIndent;
-
-        if (firstLine - lastLine + 1 >= maxLines)
-            break;
     }
 
     if (lastLine == -1)

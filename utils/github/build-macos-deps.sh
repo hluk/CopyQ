@@ -75,13 +75,36 @@ install_dep() {
     cmake --install "$BUILD_DIR/$1"
 }
 
+# A runner's Homebrew OpenSSL can require a newer macOS than the package.
+# Build OpenSSL 3 for QCA with the same deployment target as the new arm64 DMG.
+qca_openssl_args=()
+if [[ -n "${OPENSSL_VERSION:-}" ]]; then
+    : "${OPENSSL_SHA256:?}"
+    archive="openssl-$OPENSSL_VERSION.tar.gz"
+    curl --proto '=https' --proto-redir '=https' --fail --location --retry 5 --output "$DOWNLOADS_DIR/$archive" \
+        "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL_VERSION/$archive"
+    (
+        cd "$DOWNLOADS_DIR"
+        echo "$OPENSSL_SHA256  $archive" | shasum -a 256 -c
+        tar -xzf "$archive"
+        cd "openssl-$OPENSSL_VERSION"
+        ./Configure shared no-tests --prefix="$INSTALL_PREFIX"
+        make -j"$(sysctl -n hw.ncpu)" install_dev
+    )
+    qca_openssl_args=(
+        "-DOPENSSL_INCLUDE_DIR=$INSTALL_PREFIX/include"
+        "-DOPENSSL_SSL_LIBRARY=$INSTALL_PREFIX/lib/libssl.3.dylib"
+        "-DOPENSSL_CRYPTO_LIBRARY=$INSTALL_PREFIX/lib/libcrypto.3.dylib"
+    )
+fi
+
 # Group A: No inter-dependencies, build in parallel.
 BUILD_DEP_URL_PATH="${QCA_VERSION}/qca-${QCA_VERSION}" \
     build_dep qca "$QCA_VERSION" "https://download.kde.org/stable/qca" \
         -DBUILD_WITH_QT6=ON \
         -DBUILD_TESTS=OFF \
         -DBUILD_TOOLS=OFF \
-        -DBUILD_PLUGINS=ossl &
+        -DBUILD_PLUGINS=ossl "${qca_openssl_args[@]}" &
 qca_pid=$!
 
 BUILD_DEP_URL_PATH="$QTKEYCHAIN_VERSION" BUILD_DEP_SUFFIX=tar.gz \

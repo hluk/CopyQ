@@ -256,3 +256,33 @@ void ItemTagsTests::untagSelected()
     RUN("plugins.itemtags.tags(1)", "y\n");
     RUN("plugins.itemtags.tags(2)", "y\n");
 }
+
+void ItemTagsTests::toggleLastTagHidesTagActions()
+{
+    const auto toggleTagScript = [](const QString &tagName) {
+        return QStringLiteral(
+            "(plugins.itemtags.hasTag('%1') ? plugins.itemtags.untag : plugins.itemtags.tag)('%1')"
+        ).arg(tagName);
+    };
+    const QString toggleTag1Script = toggleTagScript(testTag(1));
+    const QString toggleTag2Script = toggleTagScript(testTag(2));
+    const auto tagActionsVisible = QStringLiteral(
+        "print(callPlugin('itemtests', 'toolBarHasAction', 'Remove a Tag')"
+        " + ',' + callPlugin('itemtests', 'toolBarHasAction', 'Clear all tags'))"
+    );
+
+    RUN("add" << "A", "");
+    RUN("selectItems(0)", "true\n");
+
+    RUN("-e" << toggleTag1Script, "");
+    WAIT_ON_OUTPUT(tagActionsVisible, "true,true");
+
+    RUN("-e" << toggleTag2Script, "");
+    RUN("-e" << toggleTag1Script, "");
+    WAIT_ON_OUTPUT("plugins.itemtags.tags(0)", testTag(2) + "\n");
+    WAIT_ON_OUTPUT(tagActionsVisible, "true,true");
+
+    RUN("-e" << toggleTag2Script, "");
+    WAIT_ON_OUTPUT("plugins.itemtags.tags(0)", "");
+    WAIT_ON_OUTPUT(tagActionsVisible, "false,false");
+}

@@ -21,7 +21,7 @@
     <message>
         <location filename="../src/gui/aboutdialog.cpp" line="122"/>
         <source>E-mail</source>
-        <translation>邮箱</translation>
+        <translation>电子邮件</translation>
     </message>
     <message>
         <location filename="../src/gui/aboutdialog.cpp" line="123"/>

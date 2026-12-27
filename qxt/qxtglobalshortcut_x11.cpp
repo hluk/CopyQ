@@ -61,13 +61,77 @@ Q_LOGGING_CATEGORY(qxtCategory, "copyq.globalshortcut")
 
 bool usePortal()
 {
-    const bool usePortalFromEnv = qgetenv("COPYQ_USE_PORTAL") == "1";
-    return usePortalFromEnv || !X11Info::isPlatformX11();
+    return X11Info::usePortalGlobalShortcuts();
 }
 
 QString sessionName()
 {
     return qApp->property("CopyQ_session_name").toString();
+}
+
+QString toPortalShortcut(const QKeySequence &sequence)
+{
+    if (sequence.isEmpty())
+        return {};
+
+    const QKeyCombination combination = sequence[0];
+    const Qt::KeyboardModifiers modifiers = combination.keyboardModifiers();
+    const Qt::Key key = combination.key();
+
+    QStringList parts;
+
+    if (modifiers.testFlag(Qt::ControlModifier))
+        parts << "CTRL";
+
+    if (modifiers.testFlag(Qt::AltModifier))
+        parts << "ALT";
+
+    if (modifiers.testFlag(Qt::ShiftModifier))
+        parts << "SHIFT";
+
+    if (modifiers.testFlag(Qt::MetaModifier))
+        parts << "LOGO";
+
+    QString keyName;
+
+    switch (key)
+    {
+        case Qt::Key_Backslash:
+            keyName = QStringLiteral("backslash");
+            break;
+        case Qt::Key_BracketLeft:
+            keyName = QStringLiteral("bracketleft");
+            break;
+        case Qt::Key_BracketRight:
+            keyName = QStringLiteral("bracketright");
+            break;
+        case Qt::Key_BraceLeft:
+            keyName = QStringLiteral("braceleft");
+            break;
+        case Qt::Key_BraceRight:
+            keyName = QStringLiteral("braceright");
+            break;
+        case Qt::Key_Greater:
+            keyName = QStringLiteral("greater");
+            break;
+        case Qt::Key_Less:
+            keyName = QStringLiteral("less");
+            break;
+        case Qt::Key_ParenLeft:
+            keyName = QStringLiteral("parenleft");
+            break;
+        case Qt::Key_ParenRight:
+            keyName = QStringLiteral("parenright");
+            break;
+        default:
+            keyName = QKeySequence(key).toString(
+                QKeySequence::PortableText
+            ).toLower();
+            break;
+    }
+
+    parts << keyName;
+    return parts.join('+');
 }
 
 } // namespace
@@ -147,7 +211,8 @@ private:
     void connectPortal()
     {
         m_objPathCreateSession = initPortalGlobalShortcuts();
-        if (!m_objPathCreateSession.path().isEmpty()) {
+        m_sessionRequestPending = !m_objPathCreateSession.path().isEmpty();
+        if (m_sessionRequestPending) {
             QDBusConnection::sessionBus().connect(
                 QStringLiteral("org.freedesktop.portal.Desktop"),
                 m_objPathCreateSession.path(),
@@ -206,6 +271,7 @@ private:
     void resetSession()
     {
         disconnectPortal();
+        m_sessionRequestPending = false;
         m_bound = false;
         m_notifyRestart = true;
         m_boundShortcuts.clear();
@@ -224,12 +290,8 @@ private:
                 continue;
             const QString name = shortcut->name();
             const QString description = m_descriptionPrefix + name;
-            const QString preferredTrigger = shortcut->shortcut()
-                .toString(QKeySequence::PortableText)
-                .toUpper()
-                .replace("SUPER", "LOGO")
-                .replace("META", "LOGO");
-            const QString shortcutId = QStringLiteral("||%2||%3").arg(name, session);
+            const QString preferredTrigger = toPortalShortcut(shortcut->shortcut());
+            const QString shortcutId = QStringLiteral("||%1||%2").arg(name, session);
             shortcuts.append({shortcutId, {
                 {QStringLiteral("description"), description},
                 {QStringLiteral("preferred_trigger"), preferredTrigger},
@@ -311,18 +373,24 @@ private:
 
         m_timerBind.setSingleShot(true);
         m_timerBind.setInterval(0);
-        connectPortal();
 
+        // The blocking CreateSession call below can activate the portal service.
+        // Watch it before the call and queue the slots so owner changes during
+        // the call are handled only after it returns.
         m_serviceWatcher.setConnection(QDBusConnection::sessionBus());
-        m_serviceWatcher.addWatchedService(
-            QStringLiteral("org.freedesktop.portal.Desktop"));
         m_serviceWatcher.setWatchMode(
             QDBusServiceWatcher::WatchForRegistration
             | QDBusServiceWatcher::WatchForUnregistration);
         connect(&m_serviceWatcher, &QDBusServiceWatcher::serviceRegistered,
-                this, &GlobalShortcutsPortal::onPortalServiceRegistered);
+                this, &GlobalShortcutsPortal::onPortalServiceRegistered,
+                Qt::QueuedConnection);
         connect(&m_serviceWatcher, &QDBusServiceWatcher::serviceUnregistered,
-                this, &GlobalShortcutsPortal::onPortalServiceUnregistered);
+                this, &GlobalShortcutsPortal::onPortalServiceUnregistered,
+                Qt::QueuedConnection);
+        m_serviceWatcher.addWatchedService(
+            QStringLiteral("org.freedesktop.portal.Desktop"));
+
+        connectPortal();
 
         if (!m_globalShortcutInterface->isValid()) {
             qCDebug(qxtCategory) << "Portal service not available, watching for registration";
@@ -401,6 +469,8 @@ private slots:
 
     void onPortalSessionCreated(uint responseCode, const QVariantMap& results)
     {
+        m_sessionRequestPending = false;
+
         if (responseCode != 0) {
             qCWarning(qxtCategory) << "Failed to create portal global shortcuts session:"
                 << responseCode << results;
@@ -454,12 +524,20 @@ private slots:
 
     void onPortalServiceRegistered()
     {
-        qCDebug(qxtCategory) << "Portal service registered, retrying connection";
+        qCDebug(qxtCategory) << "Portal service registered";
         m_globalShortcutInterface = std::make_unique<QDBusInterface>(
             QStringLiteral("org.freedesktop.portal.Desktop"),
             QStringLiteral("/org/freedesktop/portal/desktop"),
             QStringLiteral("org.freedesktop.portal.GlobalShortcuts")
         );
+        // Registration can be the activation of the service already handling
+        // the session request. Retrying here would create a second session.
+        if (m_sessionRequestPending || !m_objPathGlobalShortcuts.path().isEmpty()) {
+            qCDebug(qxtCategory) << "Portal global shortcuts session is already connecting or connected";
+            return;
+        }
+
+        qCDebug(qxtCategory) << "Retrying portal connection";
         resetSession();
         connectPortal();
     }
@@ -479,6 +557,7 @@ private slots:
 
 private:
     bool m_bound = false;
+    bool m_sessionRequestPending = false;
     PortalShortcuts m_boundShortcuts;
     bool m_notifyRestart = true;
     std::unique_ptr<QDBusInterface> m_globalShortcutInterface;

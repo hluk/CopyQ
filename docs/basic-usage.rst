@@ -6,8 +6,21 @@ This page describes the basic functionality of CopyQ clipboard manager.
 First Start
 -----------
 
-To start CopyQ, double-click the program icon or run command ``copyq``
-(on Windows, run ``CopyQ.exe`` directly or launch it from the Start menu; no desktop icon is created by default).
+To start CopyQ, launch it from the application menu (Start menu on Windows) or
+run command ``copyq``.
+
+On Windows, the installer does not add CopyQ to ``PATH`` and creates a desktop
+icon only if selected during installation. To start CopyQ from a terminal, use
+the full path to the executable, for example (PowerShell, default installation
+directory):
+
+.. code-block:: powershell
+
+    & 'C:\Program Files\CopyQ\copyq.exe'
+
+If you use the AppImage, run the downloaded file (for example
+``./CopyQ-*.AppImage``) instead of ``copyq``.
+
 This starts the graphical interface which can be accessed from the tray (NOTE: on macOS the tray defaults to the top-right of the screen and is not to be confused with Launchpad).
 Click the tray icon to show application window or right-click the tray icon and select "Show/Hide" or run ``copyq show`` command.
 
@@ -41,6 +54,25 @@ the new item.
 
 You can move important or special items to new tabs (see
 :ref:`tabs` for more info).
+
+Paste
+-----
+
+Double-click an item or press ``Enter`` to put it back on the clipboard.
+By default CopyQ also returns to the window you came from and pastes the item
+there, so it lands where you were typing. This is the "Paste to current
+window" option in Preferences (``Ctrl+P``), "History" tab -- turn it off if
+you would rather switch back yourself and press ``Ctrl+V`` (``Cmd+V`` on
+macOS).
+
+Items selected from the tray menu are only copied to the clipboard, so they
+need to be pasted normally.
+
+.. seealso::
+
+        :ref:`faq-paste-from-window`
+
+        :ref:`faq-paste-text`
 
 Search
 ------

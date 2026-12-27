@@ -1469,7 +1469,7 @@ Usar Previsualizar Elemento para mostrar todos los elementos.</translation>
     <message>
         <location filename="../src/ui/configtablayout.ui" line="105"/>
         <source>Hide menu bar (Alt or the context menu shows it temporarily)</source>
-        <translation type="unfinished"></translation>
+        <translation>Ocultar la barra de menús (pulsando Alt o el menú contextual se muestra temporalmente)</translation>
     </message>
     <message>
         <location filename="../src/ui/configtablayout.ui" line="108"/>

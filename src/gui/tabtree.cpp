@@ -5,6 +5,7 @@
 #include "common/common.h"
 #include "common/display.h"
 #include "common/timer.h"
+#include "gui/geometry.h"
 #include "gui/iconfactory.h"
 #include "gui/iconfont.h"
 #include "gui/tabicons.h"
@@ -12,10 +13,14 @@
 #include <QApplication>
 #include <QLabel>
 #include <QList>
+#include <QMainWindow>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QResizeEvent>
 #include <QScrollBar>
+#include <QStyle>
 #include <QHBoxLayout>
+#include <QToolBar>
 #include <QTreeWidgetItemIterator>
 
 namespace {
@@ -25,6 +30,10 @@ enum {
     DataItemCount
 };
 
+constexpr int resizeHandleWidth = 8;
+constexpr int minimumTabTreeWidth = 32;
+constexpr auto widthCapStateOption = "Options/MainWindow_tab_tree_width_cap";
+
 void updateItemSize(QTreeWidgetItem *item)
 {
     QSize size(0, 0);
@@ -33,6 +42,11 @@ void updateItemSize(QTreeWidgetItem *item)
 
     if (w) {
         size = w->minimumSizeHint();
+
+        const auto tree = qobject_cast<TabTree*>(item->treeWidget());
+        const QVariant fullSizeHint = w->property("_copyqFullSizeHint");
+        if (tree && tree->widthCap() > 0 && fullSizeHint.isValid())
+            size = fullSizeHint.toSize();
 
         if (!item->icon(0).isNull()) {
             const QSize iconSize = item->treeWidget()->iconSize();
@@ -158,13 +172,52 @@ public:
     {
         const QString text = item->data(0, DataText).toString();
         const QString itemCount = item->data(0, DataItemCount).toString();
-        setText(text);
         setItemCountLabel(itemCount);
+        setText(text);
     }
 
     void setText(const QString &text)
     {
+        m_text = text;
         m_label->setText(text);
+        setProperty( "_copyqFullSizeHint", QWidget::minimumSizeHint() );
+        updateText();
+    }
+
+    void updateText()
+    {
+        QString text = m_text;
+        QString toolTip;
+
+        const auto tree = qobject_cast<TabTree*>(m_treeWidget);
+        if (tree && tree->widthCap() > 0) {
+            const QPoint labelPosition = m_label->mapToGlobal(QPoint(0, 0))
+                - m_treeWidget->viewport()->mapToGlobal(QPoint(0, 0));
+            int width = m_treeWidget->viewport()->width() - labelPosition.x();
+            const QMargins margins = m_label->contentsMargins();
+            width -= margins.left() + margins.right();
+            if (m_labelItemCount) {
+                const int spacing = m_layout->spacing() >= 0
+                    ? m_layout->spacing()
+                    : style()->pixelMetric(QStyle::PM_LayoutHorizontalSpacing);
+                width -= m_labelItemCount->sizeHint().width() + spacing;
+            }
+
+            if (width > 0) {
+                const QString elidedText = m_label->fontMetrics().elidedText(
+                    m_text, Qt::ElideMiddle, width);
+                if (elidedText != m_text) {
+                    text = elidedText;
+                    toolTip = m_text;
+                }
+            }
+        }
+
+        if (m_label->text() != text)
+            m_label->setText(text);
+
+        setToolTip(toolTip);
+        m_label->setToolTip(toolTip);
     }
 
     void setItemCountLabel(const QString &itemCount)
@@ -185,8 +238,11 @@ public:
     }
 
 protected:
-    bool eventFilter(QObject *, QEvent *event) override
+    bool eventFilter(QObject *object, QEvent *event) override
     {
+        if (object == m_label && event->type() == QEvent::Resize)
+            updateText();
+
         if ( event->type() == QEvent::Shortcut ) {
             for ( QTreeWidgetItemIterator it(m_treeWidget->topLevelItem(0)); *it; ++it ) {
                 auto item = *it;
@@ -205,11 +261,20 @@ private:
     QLabel *m_label;
     QLabel *m_labelItemCount;
     QHBoxLayout *m_layout;
+    QString m_text;
 };
 
 ItemLabel *itemLabel(QTreeWidgetItem *item)
 {
     return static_cast<ItemLabel*>( item->treeWidget()->itemWidget(item, 0) );
+}
+
+void updateItemLabels(QTreeWidget *tree)
+{
+    for (QTreeWidgetItemIterator it(tree); *it; ++it) {
+        if (auto label = itemLabel(*it))
+            label->updateText();
+    }
 }
 
 void labelItem(QTreeWidgetItem *item)
@@ -237,9 +302,69 @@ bool isInside(QWidget *child, QWidget *parent)
 
 } // namespace
 
+class TabTreeResizeHandle final : public QWidget
+{
+public:
+    explicit TabTreeResizeHandle(TabTree *tree)
+        : QWidget(tree)
+        , m_tree(tree)
+    {
+        setObjectName(QStringLiteral("tab_tree_resize_handle"));
+        setFixedWidth(resizeHandleWidth);
+        setCursor(Qt::SplitHCursor);
+        hide();
+    }
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton) {
+            QWidget::mousePressEvent(event);
+            return;
+        }
+
+        m_dragging = true;
+        m_dragStartWidth = m_tree->width();
+        m_dragStartX = event->globalPosition().x();
+        event->accept();
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        if (!m_dragging) {
+            QWidget::mouseMoveEvent(event);
+            return;
+        }
+
+        m_tree->updateResize(
+            m_dragStartWidth, event->globalPosition().x() - m_dragStartX);
+        event->accept();
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (!m_dragging || event->button() != Qt::LeftButton) {
+            QWidget::mouseReleaseEvent(event);
+            return;
+        }
+
+        m_dragging = false;
+        m_tree->endResize();
+        event->accept();
+    }
+
+private:
+    TabTree *m_tree;
+    int m_dragStartWidth = 0;
+    qreal m_dragStartX = 0;
+    bool m_dragging = false;
+};
+
 TabTree::TabTree(QWidget *parent)
     : QTreeWidget(parent)
 {
+    m_resizeHandle = new TabTreeResizeHandle(this);
+
     connect( this, &QTreeWidget::currentItemChanged,
              this, &TabTree::onCurrentItemChanged );
 
@@ -261,6 +386,7 @@ TabTree::TabTree(QWidget *parent)
     verticalScrollBar()->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Ignored);
 
     verticalScrollBar()->installEventFilter(this);
+    m_widthCap = qMax(0, geometryOptionValue(QString::fromLatin1(widthCapStateOption)).toInt());
 
     connect( this, &QTreeWidget::itemCollapsed, this, &TabTree::updateSize );
     connect( this, &QTreeWidget::itemExpanded, this, &TabTree::updateSize );
@@ -329,7 +455,7 @@ void TabTree::setTabItemCount(QTreeWidgetItem *item, const QString &itemCount)
 
     ItemLabel *label = itemLabel(item);
     Q_ASSERT(label);
-    label->setItemCountLabel(itemCount);
+    label->updateFromItem(item);
 
     updateItemSize(item);
     updateSize();
@@ -537,6 +663,11 @@ QSize TabTree::sizeHint() const
     return minimumSizeHint();
 }
 
+int TabTree::widthCap() const
+{
+    return m_widthCap;
+}
+
 void TabTree::contextMenuEvent(QContextMenuEvent *event)
 {
     requestTabMenu(event->pos(), event->globalPos());
@@ -654,14 +785,116 @@ void TabTree::dropEvent(QDropEvent *event)
     }
 }
 
+Qt::ToolBarArea TabTree::resizeToolBarArea() const
+{
+    auto toolBar = qobject_cast<QToolBar*>(parentWidget());
+    if (!toolBar || toolBar->isFloating())
+        return Qt::NoToolBarArea;
+
+    auto mainWindow = qobject_cast<QMainWindow*>(toolBar->window());
+    if (!mainWindow)
+        return Qt::NoToolBarArea;
+
+    const auto area = mainWindow->toolBarArea(toolBar);
+    switch (area) {
+    case Qt::LeftToolBarArea:
+    case Qt::RightToolBarArea:
+        return area;
+    default:
+        return Qt::NoToolBarArea;
+    }
+}
+
+void TabTree::updateResize(int startWidth, qreal dragDistance)
+{
+    const auto area = resizeToolBarArea();
+    if (area == Qt::NoToolBarArea)
+        return;
+
+    const int direction = area == Qt::LeftToolBarArea ? 1 : -1;
+    const int targetWidth = qMax(
+        minimumTabTreeWidth, qRound(startWidth + direction * dragDistance));
+    const int widthCap = targetWidth >= m_naturalWidth ? 0 : targetWidth;
+    if (widthCap != m_widthCap) {
+        m_widthCap = widthCap;
+        updateSize();
+    }
+}
+
+void TabTree::endResize()
+{
+    saveWidthCap();
+}
+
+void TabTree::updateResizeHandle()
+{
+    const auto area = resizeToolBarArea();
+    if (area == Qt::NoToolBarArea) {
+        m_resizeHandle->hide();
+        return;
+    }
+
+    const int x = area == Qt::LeftToolBarArea ? width() - resizeHandleWidth : 0;
+    m_resizeHandle->setGeometry(x, 0, resizeHandleWidth, height());
+    m_resizeHandle->show();
+    m_resizeHandle->raise();
+}
+
+void TabTree::updateResizeToolBar()
+{
+    auto toolBar = qobject_cast<QToolBar*>(parentWidget());
+    if (m_resizeToolBar != toolBar) {
+        if (m_resizeToolBar) {
+            m_resizeToolBar->removeEventFilter(this);
+            disconnect(m_resizeToolBar, nullptr, this, nullptr);
+        }
+
+        m_resizeToolBar = toolBar;
+
+        if (m_resizeToolBar) {
+            m_resizeToolBar->installEventFilter(this);
+            connect( m_resizeToolBar, &QToolBar::topLevelChanged,
+                     this, [this](bool) { updateResizeHandle(); } );
+            connect( m_resizeToolBar, &QToolBar::orientationChanged,
+                     this, [this](Qt::Orientation) { updateResizeHandle(); } );
+        }
+    }
+
+    updateResizeHandle();
+}
+
+void TabTree::saveWidthCap() const
+{
+    setGeometryOptionValue(QString::fromLatin1(widthCapStateOption), m_widthCap);
+}
+
+bool TabTree::event(QEvent *event)
+{
+    if (event->type() == QEvent::ParentChange)
+        updateResizeToolBar();
+
+    return QTreeWidget::event(event);
+}
+
 bool TabTree::eventFilter(QObject *obj, QEvent *event)
 {
+    if ( obj == m_resizeToolBar
+         && (event->type() == QEvent::Move || event->type() == QEvent::Resize) ) {
+        updateResizeHandle();
+    }
+
     if ( obj == verticalScrollBar()
          && (event->type() == QEvent::Show || event->type() == QEvent::Hide) ) {
         updateSize();
     }
 
     return QTreeWidget::eventFilter(obj, event);
+}
+
+void TabTree::resizeEvent(QResizeEvent *event)
+{
+    QTreeWidget::resizeEvent(event);
+    updateResizeHandle();
 }
 
 void TabTree::rowsInserted(const QModelIndex &parent, int start, int end)
@@ -699,6 +932,7 @@ void TabTree::showEvent(QShowEvent *event)
     }
     m_collapsedPaths.clear();
 
+    updateResizeToolBar();
     updateSize();
 }
 
@@ -727,9 +961,23 @@ void TabTree::doUpdateSize()
         w += verticalScrollBar()->width();
 
     resizeColumnToContents(0);
-    w += sizeHintForColumn(0);
+    const int columnWidth = sizeHintForColumn(0);
+    w += columnWidth;
+    m_naturalWidth = w;
+
+    const int maxWidth = m_widthCap;
+    const bool widthCapped = maxWidth > 0 && w > maxWidth;
+    if (widthCapped) {
+        const int marginsAndScrollBarWidth = w - columnWidth;
+        setColumnWidth( 0, qMax(0, maxWidth - marginsAndScrollBarWidth) );
+        w = maxWidth;
+    }
 
     setFixedWidth(w);
+
+    if (widthCapped)
+        doItemsLayout();
+    updateItemLabels(this);
 }
 
 void TabTree::requestTabMenu(QPoint itemPosition, QPoint menuPosition)
