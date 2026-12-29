@@ -2,6 +2,10 @@
 
 ## Fixed
 
+- Items in a tab with "Store items" disabled are no longer lost when tab
+  encryption is enabled and the tab is reloaded, for example after a
+  configuration change or after the encrypted tab expires.
+
 - Wayland: On a GNOME Wayland session, global shortcuts are registered through
   the portal even when CopyQ runs under XWayland (`QT_QPA_PLATFORM=xcb`).
   Mutter since GNOME 49 does not deliver X11 key grabs while another window
