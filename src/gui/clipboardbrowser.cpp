@@ -1303,7 +1303,9 @@ void ClipboardBrowser::filterBatch(int filterId, const QPersistentModelIndex &la
             noCurrent = false;
             setCurrent(row);
         }
-        if (timer.elapsed() > 20) {
+        // There is no next row after the last one; an invalid index would
+        // restart filtering from the first row (see above), endlessly.
+        if (timer.elapsed() > 20 && row + 1 < length()) {
             const QPersistentModelIndex nextIndex = index(row + 1);
             QTimer::singleShot(0, this, [this, filterID, nextIndex]() {
                 filterBatch(filterID, nextIndex);
@@ -1314,6 +1316,9 @@ void ClipboardBrowser::filterBatch(int filterId, const QPersistentModelIndex &la
 
     d.updateAllRows();
     preloadCurrentPage();
+
+    if (row >= length())
+        log("Filtering: Finished", LogDebug);
 
     const int percentCompleted = (row * 100) / length();
     emit filterProgressChanged(percentCompleted);
