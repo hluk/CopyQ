@@ -205,6 +205,7 @@ private slots:
     void tabRemove();
     void tabIcon();
     void action();
+    void actionFailedNotificationTitle();
     void insertRemoveItems();
     void renameTab();
     void renameClipboardTab();

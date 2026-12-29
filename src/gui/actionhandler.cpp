@@ -205,7 +205,7 @@ void ActionHandler::showActionErrors(Action *action, const QString &message, ush
             ? command.simplified()
             : action->name();
     const QString format = tr("Command %1").arg(quoteString("%1"));
-    const QString title = elideText(name, QFont(), format, pointsToPixels(maxWidthPoints));
+    const QString title = elideText(name, QFont(), format, false, pointsToPixels(maxWidthPoints));
 
     // Print command with line numbers.
     int lineNumber = 0;
