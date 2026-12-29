@@ -477,7 +477,10 @@ bool isUniqueBaseName(const QString &baseName, const QDir &dir,
         return false;
 
     const QFileInfo info(dir.absoluteFilePath(baseName));
-    const QString pattern = info.fileName() + QLatin1Char('*');
+    // Escape wildcard characters, otherwise "[1]" in the file name would match only "1".
+    static const QRegularExpression wildcards(QStringLiteral("([[?*])"));
+    const QString pattern = info.fileName().replace(wildcards, QStringLiteral("[\\1]"))
+        + QLatin1Char('*');
     QDir parentDir = info.dir();
     parentDir.setNameFilters({pattern});
     return parentDir.isEmpty();

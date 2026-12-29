@@ -58,6 +58,7 @@ private slots:
     void sortItems();
 
     void copyFiles();
+    void addItemsWithBracketsInFileName();
 
     void encryptionShouldNotAffectFiles();
 

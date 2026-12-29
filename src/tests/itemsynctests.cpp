@@ -1057,6 +1057,27 @@ void ItemSyncTests::copyFiles()
     QCOMPARE(dir3.files().join(" "), "test-0001.txt test.txt");
 }
 
+void ItemSyncTests::addItemsWithBracketsInFileName()
+{
+    TestDir dir1(1);
+    const Args args = Args("tab") << testTab(1);
+
+    const QString addItem = "add({'text/plain': '%1', [plugins.itemsync.mimeBaseName]: '%2'})";
+    RUN(args << addItem.arg("A", "test [1]"), "");
+    RUN(args << addItem.arg("B", "test [1]"), "");
+
+    QCOMPARE(dir1.files(), QStringList({"test [1]-0001.txt", "test [1].txt"}));
+    RUN(args << "read" << "0" << "1", "B\nA");
+
+#ifndef Q_OS_WIN
+    // Escaped "?" and "*" don't match the files above, so these names are free.
+    RUN(args << addItem.arg("C", "test [1]?"), "");
+    RUN(args << addItem.arg("D", "test [1]*"), "");
+    QVERIFY( dir1.files().contains("test [1]?.txt") );
+    QVERIFY( dir1.files().contains("test [1]*.txt") );
+#endif
+}
+
 void ItemSyncTests::encryptionShouldNotAffectFiles()
 {
     TestDir dir1(1);
