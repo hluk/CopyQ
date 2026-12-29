@@ -8,7 +8,6 @@
 #include "item/serialize.h"
 
 #include <QCoreApplication>
-#include <QDeadlineTimer>
 #include <QDir>
 #include <QEventLoop>
 #include <QLoggingCategory>
@@ -292,52 +291,44 @@ void Action::start()
     }
 }
 
-bool Action::waitForProcesses(int msecs)
-{
-    // Finishing one command can start the next. Share the timeout across them.
-    const QPointer<Action> self(this);
-    const QDeadlineTimer deadline(msecs);
-    while (self && isRunning() && !deadline.hasExpired()) {
-        if (!m_processes.back()->waitForFinished(static_cast<int>(deadline.remainingTime())))
-            break;
-    }
-    return !self || !isRunning();
-}
-
 bool Action::waitForFinished(int msecs)
 {
     if ( !isRunning() )
         return true;
 
     QPointer<QObject> self(this);
-    if (m_waitLoop) {
-        // Dispatching another clipboard request here can re-enter the same
-        // timed wait again. Only wait for the child process in that case.
-        if (msecs >= 0)
-            return waitForProcesses(msecs);
-
-        // An unbounded wait may depend on queued input or IPC to finish.
-        while (self && isRunning())
-            m_waitLoop->processEvents(QEventLoop::WaitForMoreEvents);
-        return true;
-    }
-
-    QEventLoop loop;
-    // QPointer clears itself when the local loop goes out of scope.
-    m_waitLoop = &loop;
     QTimer t;
-    connect(this, &Action::actionFinished, &loop, &QEventLoop::quit);
-    connect(this, &QObject::destroyed, &loop, &QEventLoop::quit);
     if (msecs >= 0) {
-        connect(&t, &QTimer::timeout, &loop, &QEventLoop::quit);
         t.setSingleShot(true);
         t.start(msecs);
     }
-    loop.exec(QEventLoop::AllEvents);
 
-    // Loop stopped because application is exiting?
-    while ( self && isRunning() && (msecs < 0 || t.isActive()) )
-        QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents, 10);
+    const bool reentrant = !m_waitTimer.isNull();
+    if (!reentrant) {
+        // The timer outlives the loop and clears the guarded pointer on return.
+        m_waitTimer = &t;
+        QEventLoop loop;
+        connect(this, &Action::actionFinished, &loop, &QEventLoop::quit);
+        connect(this, &QObject::destroyed, &loop, &QEventLoop::quit);
+        connect(&t, &QTimer::timeout, &loop, &QEventLoop::quit);
+        loop.exec(QEventLoop::AllEvents);
+    }
+
+    while ( self && isRunning() && (msecs < 0 || t.isActive()) ) {
+        if (!reentrant) {
+            // The event loop stopped during application shutdown.
+            QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents, 10);
+        } else if (msecs < 0) {
+            // Wait for queued input or IPC without polling.
+            QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
+        } else {
+            // Dispatching queued requests here can recursively enter this wait.
+            // Each successive command shares the same timeout.
+            const int remaining = t.remainingTime();
+            if (remaining <= 0 || !m_processes.back()->waitForFinished(remaining))
+                break;
+        }
+    }
 
     return !self || !isRunning();
 }

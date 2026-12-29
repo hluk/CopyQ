@@ -8,8 +8,8 @@
 #include <QVariantMap>
 
 class QAction;
-class QEventLoop;
 class QProcess;
+class QTimer;
 
 /**
  * Execute external program and emits signals
@@ -113,7 +113,6 @@ private:
     void onBytesWritten();
 
     void closeSubCommands();
-    bool waitForProcesses(int msecs);
     void finish();
 
     QByteArray m_input;
@@ -123,7 +122,7 @@ private:
     QByteArray m_errorOutput;
     bool m_failed;
     bool m_readOutput = false;
-    QPointer<QEventLoop> m_waitLoop;
+    QPointer<QTimer> m_waitTimer;
     int m_currentLine;
     QString m_name;
     QVariantMap m_data;

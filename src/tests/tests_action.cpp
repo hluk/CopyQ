@@ -7,6 +7,7 @@
 #include <QElapsedTimer>
 #include <QPointer>
 #include <QTest>
+#include <QThread>
 #include <QTimer>
 
 #include <memory>
@@ -90,17 +91,20 @@ void ActionTests::unboundedReentrantWaitHandlesEvents() const
     QVERIFY(action.isRunning());
 
     bool nestedResult = false;
-    bool killRequested = false;
-    QTimer::singleShot(0, &action, [&action, &nestedResult, &killRequested] {
-        QTimer::singleShot(0, &action, [&action, &killRequested] {
-            killRequested = true;
+    int outerLevel = -1;
+    int nestedLevel = -1;
+    QTimer::singleShot(0, &action, [&action, &nestedResult, &outerLevel, &nestedLevel] {
+        outerLevel = QThread::currentThread()->loopLevel();
+        QTimer::singleShot(0, &action, [&action, &nestedLevel] {
+            nestedLevel = QThread::currentThread()->loopLevel();
             action.requestKill();
         });
-        nestedResult = action.waitForFinished() && killRequested && !action.isRunning();
+        nestedResult = action.waitForFinished() && !action.isRunning();
     });
 
     QVERIFY(action.waitForFinished(5000));
     QVERIFY(nestedResult);
+    QCOMPARE(nestedLevel, outerLevel);
 }
 
 void ActionTests::timeoutAllowsAnotherWait() const
