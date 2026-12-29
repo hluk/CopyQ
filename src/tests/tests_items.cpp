@@ -144,6 +144,27 @@ void CoreTests::searchItems()
     TEST_SELECTED(QString(clipboardTabName) + " 1 1\n");
 }
 
+void CoreTests::searchOnEnter()
+{
+    const auto tab = QString(clipboardTabName);
+    RUN("add" << "a" << "b" << "c", "");
+    RUN("config" << "filter_on_enter" << "true", "true\n");
+
+    KEYS(":b" << filterEditId);
+    QTest::qWait(400); // Wait past the live search delay.
+    TEST_SELECTED(tab + " 0 0\n");
+
+    KEYS("RETURN" << filterEditId);
+    WAIT_ON_OUTPUT("testSelected", tab + " 1 1\n");
+
+    KEYS("CTRL+A" << "BACKSPACE" << clipboardBrowserId << "CTRL+A");
+    TEST_SELECTED(tab + " 1 0 1 2\n");
+
+    RUN("config" << "filter_on_enter" << "false", "false\n");
+    KEYS(":a" << filterEditId);
+    WAIT_ON_OUTPUT("testSelected", tab + " 2 2\n");
+}
+
 void CoreTests::searchItemsAndSelect()
 {
     RUN("add" << "xx1" << "a" << "xx2" << "c" << "xx3" << "d", "");

@@ -386,7 +386,7 @@ FilterLineEdit::FilterLineEdit(QWidget *parent)
 
 ItemFilterPtr FilterLineEdit::filter() const
 {
-    const QString pattern = text();
+    const QString pattern = m_filterOnEnter ? m_submittedText : text();
     if (m_actionRe->isChecked()) {
         const auto sensitivity =
             m_actionCaseInsensitive->isChecked()
@@ -400,9 +400,18 @@ ItemFilterPtr FilterLineEdit::filter() const
     return std::make_shared<ItemFilterFixedStrings>(pattern, sensitivity);
 }
 
+void FilterLineEdit::setFilterText(const QString &pattern)
+{
+    m_submittedText = pattern;
+    setText(pattern);
+}
+
 void FilterLineEdit::loadSettings()
 {
     AppConfig appConfig;
+    m_filterOnEnter = appConfig.option<Config::filter_on_enter>();
+    if (m_filterOnEnter)
+        m_timerSearch->stop();
 
     const bool filterRegEx = appConfig.option<Config::filter_regular_expression>();
     m_actionRe->setChecked(filterRegEx);
@@ -430,6 +439,15 @@ void FilterLineEdit::loadSettings()
 
 void FilterLineEdit::keyPressEvent(QKeyEvent *ke)
 {
+    if ( m_filterOnEnter && text() != m_submittedText
+         && (ke->key() == Qt::Key_Return || ke->key() == Qt::Key_Enter)
+         && !(ke->modifiers() & ~Qt::KeypadModifier) )
+    {
+        m_submittedText = text();
+        emit filterChanged();
+        return;
+    }
+
     // Up/Down arrow keys should be passed to the item list
     // (on OS X this moves text cursor to the beginning/end).
     if (ke->key() == Qt::Key_Down || ke->key() == Qt::Key_Up) {
@@ -449,6 +467,8 @@ void FilterLineEdit::keyPressEvent(QKeyEvent *ke)
 void FilterLineEdit::hideEvent(QHideEvent *event)
 {
     FancyLineEdit::hideEvent(event);
+    if ( isHidden() )
+        m_submittedText.clear();
 
     if (completer()) {
         const QStringList history = completer()->property("history").toStringList();
@@ -473,6 +493,14 @@ void FilterLineEdit::focusOutEvent(QFocusEvent *event)
 
 void FilterLineEdit::onTextChanged()
 {
+    if (m_filterOnEnter) {
+        if ( text().isEmpty() ) {
+            m_submittedText.clear();
+            emit filterChanged();
+        }
+        return;
+    }
+
     if ( hasFocus() )
         m_timerSearch->start();
     else

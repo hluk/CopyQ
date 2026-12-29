@@ -43,6 +43,7 @@ public:
     explicit FilterLineEdit(QWidget *parent = nullptr);
 
     ItemFilterPtr filter() const;
+    void setFilterText(const QString &pattern);
 
     void loadSettings();
 
@@ -59,6 +60,8 @@ private:
     void onTextChanged();
     void onMenuAction();
 
+    bool m_filterOnEnter = false;
+    QString m_submittedText;
     QTimer *m_timerSearch = nullptr;
     QAction *m_actionRe = nullptr;
     QAction *m_actionCaseInsensitive = nullptr;

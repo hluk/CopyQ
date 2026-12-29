@@ -267,6 +267,13 @@ Use Item Preview to display whole items.</string>
        </widget>
       </item>
       <item>
+       <widget class="QCheckBox" name="checkBoxFilterOnEnter">
+        <property name="text">
+         <string>Apply search only after pressing Enter</string>
+        </property>
+       </widget>
+      </item>
+      <item>
        <widget class="QCheckBox" name="checkBoxSingleClickActivate">
         <property name="toolTip">
          <string/>
@@ -365,6 +372,7 @@ Use Item Preview to display whole items.</string>
   <tabstop>checkBoxEditCtrlReturn</tabstop>
   <tabstop>checkBoxShowSimpleItems</tabstop>
   <tabstop>checkBoxNumberSearch</tabstop>
+  <tabstop>checkBoxFilterOnEnter</tabstop>
   <tabstop>checkBoxSingleClickActivate</tabstop>
   <tabstop>checkBoxMove</tabstop>
   <tabstop>checkBoxActivateCloses</tabstop>
