@@ -15,11 +15,11 @@
 #include <QLoggingCategory>
 #include <QMimeData>
 #include <QRegularExpression>
-#include <QSharedPointer>
 #include <QUrl>
 #include <QThread>
 
 #include <array>
+#include <memory>
 #include <vector>
 
 constexpr int staleLockTimeMs = 10'000;
@@ -123,15 +123,13 @@ public:
     SyncDataFile() = default;
 
     explicit SyncDataFile(const QString &path, const QString &format = QString())
-        : m_path(QSharedPointer<QString>::create(path))
+        : m_path(std::make_shared<QString>(path))
         , m_format(format)
     {}
 
     const QString &path() const { return *m_path; }
-    void setPath(const QString &path) { m_path = QSharedPointer<QString>::create(path); }
-
-    // In-memory copies still refer to this file after a rename.
-    void relocate(const QString &path) { *m_path = path; }
+    // All copies referring to the same file follow its new path.
+    void setPath(const QString &path) { *m_path = path; }
 
     const QString &format() const { return m_format; }
     void setFormat(const QString &format) { m_format = format; }
@@ -177,7 +175,7 @@ public:
     }
 
 private:
-    QSharedPointer<QString> m_path = QSharedPointer<QString>::create();
+    std::shared_ptr<QString> m_path = std::make_shared<QString>();
     QString m_format;
 };
 Q_DECLARE_METATYPE(SyncDataFile)
@@ -192,8 +190,7 @@ QDataStream &operator>>(QDataStream &in, SyncDataFile &value)
     QString path;
     QString format;
     in >> path >> format;
-    value.setPath(path);
-    value.setFormat(format);
+    value = SyncDataFile(path, format);
     return in;
 }
 
@@ -202,15 +199,6 @@ void registerSyncDataFileConverter()
     QMetaType::registerConverter(&SyncDataFile::readAll);
     QMetaType::registerConverter(&SyncDataFile::toString);
     qRegisterMetaType<SyncDataFile>("SyncDataFile");
-}
-
-void FileWatcher::materializeItemData(QVariantMap *itemData)
-{
-    const int syncDataFileType = qMetaTypeId<SyncDataFile>();
-    for (auto it = itemData->begin(); it != itemData->end(); ++it) {
-        if (it.value().typeId() == syncDataFileType)
-            it.value() = it.value().value<SyncDataFile>().readAll();
-    }
 }
 
 struct Ext {
@@ -618,9 +606,9 @@ void rebaseSyncDataFilePaths(
         }
 
         if (moved)
-            syncDataFile.relocate(newPath);
-        else
             syncDataFile.setPath(newPath);
+        else
+            syncDataFile = SyncDataFile(newPath, syncDataFile.format());
         it.value() = QVariant::fromValue(syncDataFile);
     }
 }

@@ -2180,20 +2180,19 @@ void MainWindow::addMenuItems(TrayMenu *menu, ClipboardBrowserPlaceholder *place
 
 void MainWindow::activateMenuItem(ClipboardBrowserPlaceholder *placeholder, const QVariantMap &data, bool omitPaste)
 {
-    QVariantMap clipboardData = data;
-
-    if (placeholder) {
-        if (auto *browser = placeholder->createBrowser()) {
-            clipboardData = browser->copyData(data);
-            if ( m_sharedData->moveItemOnReturnKey )
-                browser->moveToTop( ::hash(data) );
+    if ( m_sharedData->moveItemOnReturnKey ) {
+        const auto itemHash = ::hash(data);
+        if (placeholder) {
+            ClipboardBrowser *c = placeholder->createBrowser();
+            if (c)
+                c->moveToTop(itemHash);
         }
     }
 
     if ( QGuiApplication::queryKeyboardModifiers().testFlag(Qt::ShiftModifier) )
-        setClipboard( createDataMap(mimeText, clipboardData.value(mimeText) ) );
+        setClipboard( createDataMap(mimeText, data.value(mimeText) ) );
     else
-        setClipboard(clipboardData);
+        setClipboard(data);
 
     if (!m_windowForMenuPaste)
         updateFocusWindows();

@@ -638,14 +638,10 @@ void ClipboardBrowser::dragDropScroll()
     }
 }
 
-QVariantMap ClipboardBrowser::copyData(const QVariantMap &data) const
-{
-    return m_itemSaver ? m_itemSaver->copyItem(m, data) : data;
-}
-
 QVariantMap ClipboardBrowser::copyIndex(const QModelIndex &index) const
 {
-    return copyData( index.data(contentType::data).toMap() );
+    auto data = index.data(contentType::data).toMap();
+    return m_itemSaver ? m_itemSaver->copyItem(m, data) : data;
 }
 
 QVariantMap ClipboardBrowser::copyIndexes(const QModelIndexList &indexes) const
@@ -663,7 +659,8 @@ QVariantMap ClipboardBrowser::copyIndexes(const QModelIndexList &indexes) const
         QDataStream stream(&bytes, QIODevice::WriteOnly);
 
         for (const auto &index : indexes) {
-            const auto itemData = copyData( index.data(contentType::data).toMap() );
+            auto itemData = index.data(contentType::data).toMap();
+            itemData = m_itemSaver ? m_itemSaver->copyItem(m, itemData) : itemData;
 
             stream << itemData;
 
