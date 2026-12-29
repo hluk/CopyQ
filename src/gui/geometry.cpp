@@ -80,6 +80,21 @@ QString geometryOptionName(const QWidget &widget, bool openOnCurrentScreen)
     return baseGeometryName;
 }
 
+QString frameOffsetOptionName(const QWidget &widget)
+{
+    return QStringLiteral("Options/%1_frame_offset").arg(widget.objectName());
+}
+
+/**
+ * Offset between the position of the window frame and the position of the
+ * client area, i.e. the size of the window decoration added by the window
+ * manager. Null for an undecorated window.
+ */
+QPoint frameOffset(const QWidget &widget)
+{
+    return widget.geometry().topLeft() - widget.frameGeometry().topLeft();
+}
+
 QString getGeometryConfigurationFilePath()
 {
     return stateFilePath("_geometry.ini");
@@ -184,8 +199,21 @@ void restoreWindowGeometry(QWidget *w, bool openOnCurrentScreen)
     }
 
     const QRect oldGeometry = w->geometry();
-    if ( !geometry.isEmpty() )
+    if ( !geometry.isEmpty() ) {
         w->restoreGeometry(geometry);
+
+        // On X11 a window has no frame until the window manager decorates it,
+        // which happens only after the window is shown. Restoring the geometry
+        // of a hidden window therefore positions the client area, but the
+        // window manager applies the position to the window frame, moving the
+        // window down by the size of the decoration with each restore.
+        if ( !w->isVisible() ) {
+            const QPoint offset =
+                geometryOptionValue( frameOffsetOptionName(*w) ).toPoint();
+            if ( !offset.isNull() )
+                w->move(w->pos() - offset);
+        }
+    }
 
     ensureWindowOnScreen(w);
 
@@ -197,7 +225,10 @@ void restoreWindowGeometry(QWidget *w, bool openOnCurrentScreen)
 
 void saveWindowGeometry(QWidget *w, bool openOnCurrentScreen)
 {
-    if (w->isMinimized())
+    // Geometry of a hidden window omits the window frame which would be
+    // restored as the frame position later, moving the window up by the height
+    // of the title bar.
+    if ( w->isMinimized() || !w->isVisible() )
         return;
 
     const QString optionName = geometryOptionName(*w, openOnCurrentScreen);
@@ -208,6 +239,7 @@ void saveWindowGeometry(QWidget *w, bool openOnCurrentScreen)
     geometrySettings.setValue(optionName + tag, geometry);
     geometrySettings.setValue(optionName, geometry);
     geometrySettings.setValue(geometryOptionName(*w), geometry);
+    geometrySettings.setValue(frameOffsetOptionName(*w), frameOffset(*w));
     GEOMETRY_LOG(w) << "Save geometry \""
         << optionName << tag << "\": " << toString(w->geometry());
 }
