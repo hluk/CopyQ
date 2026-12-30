@@ -111,6 +111,7 @@ class ItemDelegate final : public QItemDelegate
 
     signals:
         void itemWidgetCreated(const PersistentDisplayItem &selection);
+        void itemSizeChanged();
 
     protected:
         void paint(QPainter *painter, const QStyleOptionViewItem &option,
