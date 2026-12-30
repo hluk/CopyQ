@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "itemtext.h"
+#include "previewfont.h"
 #include "ui_itemtextsettings.h"
 
 #include "common/mimetypes.h"
@@ -135,6 +136,11 @@ ItemText::ItemText(
         }
     }
 
+#ifdef Q_OS_WIN
+    if (m_isRichText)
+        PreviewFont::apply(&m_textDocument);
+#endif
+
     connect( this, &QTextEdit::selectionChanged,
              this, &ItemText::onSelectionChanged );
 }
@@ -213,6 +219,10 @@ void ItemText::onSelectionChanged()
 
     tc.insertFragment(m_elidedFragment);
     m_elidedFragment = QTextDocumentFragment();
+#ifdef Q_OS_WIN
+    if (m_isRichText)
+        PreviewFont::apply(&m_textDocument);
+#endif
 }
 
 ItemTextLoader::ItemTextLoader() = default;

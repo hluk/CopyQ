@@ -15,6 +15,9 @@
 #include "tests_clipboarddataguard.h"
 #include "tests_itemfilecleanup.h"
 #include "tests_portalshortcuts.h"
+#ifdef Q_OS_WIN
+#include "tests_previewfont.h"
+#endif
 #include "tests_windowshortcut.h"
 
 #include "app/app.h"
@@ -863,6 +866,9 @@ private:
     IMPL_TEST_GROUP(ItemSync)
     IMPL_TEST_GROUP(ItemTags)
     IMPL_TEST_GROUP(PortalShortcuts)
+#ifdef Q_OS_WIN
+    IMPL_TEST_GROUP(PreviewFont)
+#endif
     IMPL_TEST_GROUP(WindowShortcut)
 };
 
