@@ -50,8 +50,9 @@ selected items to their current rows.
 
 Pinned items will show with **gray bar on the right side** in the list.
 
-Deleting pinned items won't work, unpin the items first.
-Unpin action is available if an pinned item is selected.
+If your selection contains both pinned and unpinned items, the Remove action
+lets you remove just the unpinned items. Items with locked tags are also kept.
+To delete a pinned item, select it and choose Unpin first.
 
 Pinned items also will stay in same rows unless you **move them with mouse or
 using keyboard shortcuts** (``Ctrl+Up/Down/Home/End``).

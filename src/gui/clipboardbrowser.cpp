@@ -1551,8 +1551,36 @@ void ClipboardBrowser::editSelected()
 
 void ClipboardBrowser::remove()
 {
-    const QModelIndexList toRemove = selectedIndexes();
-    removeIndexes(toRemove);
+    const auto selected = selectedIndexes();
+    auto removable = selected;
+    // Exclude pinned and locked items without prompting about synchronized
+    // files. removeIndexes() still checks the normal removal permissions.
+    removable.removeIf([this](const QModelIndex &index) {
+        return !m_itemSaver->canDropItem(index);
+    });
+
+    if ( removable.isEmpty() || removable.size() == selected.size() ) {
+        removeIndexes(selected);
+        return;
+    }
+
+    // The clipboard can change while the question is open.
+    const auto pending = toPersistentModelIndexList(removable);
+    QPointer<QObject> self(this);
+    const auto answer = QMessageBox::question(
+        window(), tr("Remove Items?"),
+        tr("Some selected items are pinned or have locked tags. Remove the other selected items?"),
+        QMessageBox::No | QMessageBox::Yes, QMessageBox::No );
+    if (answer != QMessageBox::Yes || !self)
+        return;
+
+    removable.clear();
+    for (const auto &index : pending) {
+        if ( index.isValid() )
+            removable.append(index);
+    }
+    if ( !removable.isEmpty() )
+        removeIndexes(removable);
 }
 
 void ClipboardBrowser::sortItems(const QModelIndexList &indexes)
