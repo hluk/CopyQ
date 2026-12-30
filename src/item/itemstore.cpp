@@ -25,7 +25,7 @@ namespace {
 class StoreChange final
 {
 public:
-    StoreChange() : m_guard(s_busy, true) { ++s_revision; }
+    StoreChange() { ++s_revision; }
 
     static quint64 revision() { return s_revision; }
     static bool inProgress() { return s_busy; }
@@ -33,7 +33,7 @@ public:
 private:
     inline static quint64 s_revision = 0;
     inline static bool s_busy = false;
-    QScopedValueRollback<bool> m_guard;
+    QScopedValueRollback<bool> m_guard{s_busy, true};
 };
 
 /// @return File name for data file with items.
