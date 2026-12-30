@@ -3,6 +3,7 @@
 #pragma once
 
 
+#include <QObject>
 #include <QStringList>
 #include <QVariantMap>
 
@@ -56,6 +57,7 @@ public:
     /** Execute command. */
     void start();
 
+    /** Wait until the action finishes or the timeout expires. A negative timeout waits indefinitely. */
     bool waitForFinished(int msecs = -1);
 
     bool isRunning() const;
@@ -119,6 +121,7 @@ private:
     QByteArray m_errorOutput;
     bool m_failed;
     bool m_readOutput = false;
+    bool m_waitingOnFinish = false;
     int m_currentLine;
     QString m_name;
     QVariantMap m_data;

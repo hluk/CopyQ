@@ -297,19 +297,41 @@ bool Action::waitForFinished(int msecs)
         return true;
 
     QPointer<QObject> self(this);
-    QEventLoop loop;
     QTimer t;
-    connect(this, &Action::actionFinished, &loop, &QEventLoop::quit);
     if (msecs >= 0) {
-        connect(&t, &QTimer::timeout, &loop, &QEventLoop::quit);
         t.setSingleShot(true);
         t.start(msecs);
     }
-    loop.exec(QEventLoop::AllEvents);
 
-    // Loop stopped because application is exiting?
-    while ( self && isRunning() && (msecs < 0 || t.isActive()) )
-        QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents, 10);
+    const bool reentrant = m_waitingOnFinish;
+    if (!reentrant) {
+        m_waitingOnFinish = true;
+        QEventLoop loop;
+        connect(this, &Action::actionFinished, &loop, &QEventLoop::quit);
+        connect(this, &QObject::destroyed, &loop, &QEventLoop::quit);
+        connect(&t, &QTimer::timeout, &loop, &QEventLoop::quit);
+        loop.exec(QEventLoop::AllEvents);
+    }
+
+    while ( self && isRunning() && (msecs < 0 || t.isActive()) ) {
+        if (!reentrant) {
+            // The event loop stopped during application shutdown.
+            QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents, 10);
+        } else if (msecs < 0) {
+            // Wait for queued input or IPC without polling.
+            QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
+        } else {
+            // Dispatching queued requests here can recursively enter this wait.
+            // Each successive command shares the same timeout.
+            const int remaining = t.remainingTime();
+            if (remaining <= 0 || !m_processes.back()->waitForFinished(remaining))
+                break;
+        }
+    }
+
+    // The shutdown loop above can also dispatch events that re-enter this wait.
+    if (self && !reentrant)
+        m_waitingOnFinish = false;
 
     return !self || !isRunning();
 }

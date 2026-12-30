@@ -10,6 +10,7 @@
 #include "itempinnedtests.h"
 #include "itemsynctests.h"
 #include "itemtagstests.h"
+#include "tests_action.h"
 #include "tests_elidetext.h"
 #include "tests_clipboarddataguard.h"
 #include "tests_portalshortcuts.h"
@@ -849,6 +850,7 @@ private:
     }
 
     IMPL_TEST_GROUP(Core)
+    IMPL_TEST_GROUP(Action)
     IMPL_TEST_GROUP(ClipboardDataGuard)
     IMPL_TEST_GROUP(ElideText)
     IMPL_TEST_GROUP(ItemEncrypted)
@@ -862,6 +864,13 @@ private:
 
 int main(int argc, char **argv)
 {
+    if (argc == 3 && qstrcmp(argv[1], "--action-wait-helper") == 0) {
+        const int delay = qBound(0, QByteArray(argv[2]).toInt(), 30000);
+        QCoreApplication app(argc, argv);
+        QTimer::singleShot(delay, &app, &QCoreApplication::quit);
+        return QCoreApplication::exec();
+    }
+
     // Avoid verbose logs on stderr if tests are not failing
     qunsetenv("COPYQ_LOG_LEVEL");
 
