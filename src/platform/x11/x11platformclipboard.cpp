@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <QApplication>
-#include <QDBusConnection>
-#include <QDBusConnectionInterface>
-#include <QDBusArgument>
-#include <QDBusMessage>
-#include <QDBusReply>
-#include <QDBusServiceWatcher>
-#include <QDBusVariant>
 #include <QLoggingCategory>
 #include <memory>
 
@@ -17,6 +10,7 @@
 
 #include "common/clipboarddataguard.h"
 #include "common/common.h"
+#include "common/gnomeclipboard.h"
 #include "common/mimetypes.h"
 #include "common/timer.h"
 
@@ -43,25 +37,10 @@ using KSystemClipboard = WaylandClipboard;
 namespace {
 
 Q_LOGGING_CATEGORY(logClipboard, "copyq.clipboard")
-Q_LOGGING_CATEGORY(logClipboardGnome, "copyq.clipboard.gnome")
 
 constexpr auto minCheckAgainIntervalMs = 50;
 constexpr auto maxCheckAgainIntervalMs = 500;
 constexpr auto maxRetryCount = 3;
-const auto gnomeClipboardService = QStringLiteral("com.github.hluk.copyq.GnomeClipboard");
-const auto gnomeClipboardPath = QStringLiteral("/com/github/hluk/copyq/GnomeClipboard");
-const auto gnomeClipboardInterface = QStringLiteral("com.github.hluk.CopyQ.GnomeClipboard1");
-const auto gnomeClipboardClientPath = QStringLiteral("/com/github/hluk/copyq/GnomeClipboardClient");
-const auto gnomeClipboardClientInterface = QStringLiteral("com.github.hluk.CopyQ.GnomeClipboardClient1");
-constexpr int gnomeClipboardTypeClipboard = 0;
-constexpr int gnomeClipboardTypePrimary = 1;
-constexpr int gnomeClipboardTypeBoth = 2;
-
-int gnomeClipboardType(ClipboardMode mode)
-{
-    return mode == ClipboardMode::Selection ? gnomeClipboardTypePrimary : gnomeClipboardTypeClipboard;
-}
-
 /// Return true only if selection is incomplete, i.e. mouse button or shift key is pressed.
 bool isSelectionIncomplete()
 {
@@ -85,69 +64,6 @@ bool isSelectionIncomplete()
 #else
     return false;
 #endif
-}
-
-QVariant unwrapDbusValue(QVariant value)
-{
-    if (value.canConvert<QDBusVariant>())
-        value = value.value<QDBusVariant>().variant();
-
-    if (value.userType() == QMetaType::QByteArray)
-        return value;
-
-    if (value.canConvert<QByteArray>()) {
-        const auto bytes = value.toByteArray();
-        if (!bytes.isNull())
-            return bytes;
-    }
-
-    if (value.userType() == qMetaTypeId<QDBusArgument>()) {
-        const auto argument = value.value<QDBusArgument>();
-        if (argument.currentType() == QDBusArgument::VariantType) {
-            QVariant nested;
-            argument >> nested;
-            return unwrapDbusValue(nested);
-        }
-        if (argument.currentType() == QDBusArgument::ArrayType) {
-            QByteArray bytes;
-            argument.beginArray();
-            while (!argument.atEnd()) {
-                QVariant element;
-                argument >> element;
-                bytes.append(static_cast<char>(element.toUInt()));
-            }
-            argument.endArray();
-            return bytes;
-        }
-    }
-
-    return value;
-}
-
-QVariantMap variantToMap(const QVariant &value)
-{
-    if (value.canConvert<QVariantMap>())
-        return value.toMap();
-
-    if (value.userType() == qMetaTypeId<QDBusArgument>()) {
-        const auto argument = value.value<QDBusArgument>();
-        if (argument.currentType() == QDBusArgument::MapType) {
-            QVariantMap map;
-            argument.beginMap();
-            while (!argument.atEnd()) {
-                QString key;
-                QVariant entryValue;
-                argument.beginMapEntry();
-                argument >> key >> entryValue;
-                argument.endMapEntry();
-                map.insert(key, unwrapDbusValue(entryValue));
-            }
-            argument.endMap();
-            return map;
-        }
-    }
-
-    return {};
 }
 
 QVariantMap normalizeClipboardDataMap(const QVariantMap &dataMap)
@@ -214,215 +130,6 @@ QVariantMap dataMapFromMimeData(const QMimeData *mimeData)
 }
 
 } // namespace
-
-class GnomeClipboardExtensionClient final : public QObject
-{
-    Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", "com.github.hluk.CopyQ.GnomeClipboardClient1")
-public:
-    explicit GnomeClipboardExtensionClient(QObject *parent)
-        : QObject(parent)
-        , m_connection(QDBusConnection::sessionBus())
-        , m_serviceWatcher(
-                gnomeClipboardService, m_connection,
-                QDBusServiceWatcher::WatchForRegistration
-                | QDBusServiceWatcher::WatchForUnregistration,
-                this)
-    {
-        if (!m_connection.isConnected()) {
-            qCWarning(logClipboardGnome)
-                << "Failed to register GNOME clipboard client: DBus is not available";
-            return;
-        }
-
-        m_registeredObject = m_connection.registerObject(
-            gnomeClipboardClientPath, this, QDBusConnection::ExportScriptableSlots);
-        if (!m_registeredObject) {
-            const auto error = m_connection.lastError();
-            qCInfo(logClipboardGnome)
-                << "Failed to register GNOME clipboard client:"
-                << error.name() << "-" << error.message();
-        }
-
-        connect(&m_serviceWatcher, &QDBusServiceWatcher::serviceRegistered,
-                this, &GnomeClipboardExtensionClient::onServiceRegistered);
-        connect(&m_serviceWatcher, &QDBusServiceWatcher::serviceUnregistered,
-                this, &GnomeClipboardExtensionClient::onServiceUnregistered);
-        m_serviceWatcherReady = m_connection.interface()
-            && m_connection.interface()->isServiceRegistered(gnomeClipboardService);
-    }
-
-    bool isConnected() const
-    {
-        return m_registeredObject && m_connection.isConnected() && m_serviceWatcherReady;
-    }
-
-    bool isRegisteredWithExtension() const { return m_registeredWithExtension; }
-
-    ~GnomeClipboardExtensionClient() override
-    {
-        unregisterClient();
-        if (m_registeredObject)
-            m_connection.unregisterObject(gnomeClipboardClientPath);
-    }
-
-    void registerClipboardTypes(int clipboardTypes)
-    {
-        m_clipboardTypes = clipboardTypes;
-        if (m_serviceWatcherReady)
-            registerClient();
-    }
-
-    void unregisterClipboardTypes()
-    {
-        unregisterClient();
-    }
-
-    QStringList fetchClipboardFormats(ClipboardMode mode) const
-    {
-        if (!m_serviceWatcherReady)
-            return {};
-
-        auto message = QDBusMessage::createMethodCall(
-            gnomeClipboardService, gnomeClipboardPath, gnomeClipboardInterface,
-            QStringLiteral("GetClipboardFormats"));
-        message << gnomeClipboardType(mode);
-        const QDBusMessage reply = m_connection.call(message);
-        if (reply.type() == QDBusMessage::ErrorMessage) {
-            qCWarning(logClipboardGnome)
-                << "Failed to fetch clipboard formats from GNOME extension:"
-                << reply.errorName() << "-" << reply.errorMessage();
-            return {};
-        }
-
-        const auto arguments = reply.arguments();
-        if (arguments.isEmpty() || !arguments.first().canConvert<QStringList>()) {
-            qCWarning(logClipboardGnome)
-                << "Failed to fetch clipboard formats from GNOME extension: invalid reply";
-            return {};
-        }
-        return arguments.first().toStringList();
-    }
-
-    QVariantMap fetchClipboardData(ClipboardMode mode, const QStringList &formats) const
-    {
-        if (!m_serviceWatcherReady)
-            return {};
-
-        auto message = QDBusMessage::createMethodCall(
-            gnomeClipboardService, gnomeClipboardPath, gnomeClipboardInterface,
-            QStringLiteral("GetClipboardData"));
-        message << gnomeClipboardType(mode) << formats;
-        const QDBusMessage reply = m_connection.call(message);
-        if (reply.type() == QDBusMessage::ErrorMessage) {
-            qCWarning(logClipboardGnome)
-                << "Failed to fetch clipboard data from GNOME extension:"
-                << reply.errorName() << "-" << reply.errorMessage();
-            return {};
-        }
-
-        const auto arguments = reply.arguments();
-        if (arguments.isEmpty()) {
-            qCWarning(logClipboardGnome)
-                << "Failed to fetch clipboard data from GNOME extension: empty reply";
-            return {};
-        }
-
-        auto data = variantToMap(arguments.first());
-        for (auto it = data.begin(); it != data.end(); ++it) {
-            it.value() = unwrapDbusValue(it.value());
-        }
-        return data;
-    }
-
-    void setClipboardData(ClipboardMode mode, const QString &format, const QVariant &value)
-    {
-        if (!m_serviceWatcherReady)
-            return;
-
-        auto message = QDBusMessage::createMethodCall(
-            gnomeClipboardService, gnomeClipboardPath, gnomeClipboardInterface,
-            QStringLiteral("SetClipboardData"));
-        message << gnomeClipboardType(mode) << format << QVariant::fromValue(QDBusVariant(value));
-        QDBusReply<void> reply = m_connection.call(message);
-        if (!reply.isValid()) {
-            qCWarning(logClipboardGnome)
-                << "Failed to set clipboard data through GNOME extension:"
-                << format << reply.error().name() << "-" << reply.error().message();
-        }
-    }
-
-signals:
-    void clipboardChanged(int clipboardType);
-
-public slots:
-    Q_SCRIPTABLE void ClipboardChanged(int clipboardType)
-    {
-        emit clipboardChanged(clipboardType);
-    }
-
-private:
-    void registerClient()
-    {
-        auto message = QDBusMessage::createMethodCall(
-            gnomeClipboardService, gnomeClipboardPath, gnomeClipboardInterface,
-            QStringLiteral("RegisterClipboardClient"));
-        message << m_clipboardTypes;
-        QDBusReply<void> reply = m_connection.call(message);
-        if (!reply.isValid()) {
-            m_registeredWithExtension = false;
-            qCWarning(logClipboardGnome)
-                << "Failed to register with GNOME extension service:"
-                << reply.error().name() << "-" << reply.error().message();
-        } else {
-            m_registeredWithExtension = true;
-            qCDebug(logClipboardGnome)
-                << "Registered with GNOME extension service, clipboardTypes:"
-                << m_clipboardTypes;
-        }
-    }
-
-    void unregisterClient()
-    {
-        if (!m_registeredWithExtension)
-            return;
-
-        auto message = QDBusMessage::createMethodCall(
-            gnomeClipboardService, gnomeClipboardPath, gnomeClipboardInterface,
-            QStringLiteral("UnregisterClipboardClient"));
-        QDBusReply<void> reply = m_connection.call(message);
-        if (!reply.isValid()) {
-            qCWarning(logClipboardGnome)
-                << "Failed to unregister from GNOME extension service:"
-                << reply.error().message();
-        } else {
-            m_registeredWithExtension = false;
-        }
-    }
-
-    void onServiceRegistered(const QString &name)
-    {
-        if (name == gnomeClipboardService) {
-            m_serviceWatcherReady = true;
-            registerClient();
-        }
-    }
-
-    void onServiceUnregistered(const QString &name)
-    {
-        if (name == gnomeClipboardService) {
-            m_serviceWatcherReady = false;
-            m_registeredWithExtension = false;
-        }
-    }
-
-    QDBusConnection m_connection;
-    QDBusServiceWatcher m_serviceWatcher;
-    int m_clipboardTypes = gnomeClipboardTypeClipboard;
-    bool m_registeredObject = false;
-    bool m_registeredWithExtension = false;
-    bool m_serviceWatcherReady = false;
-};
 
 class GnomeExtensionMimeData final : public QMimeData
 {
@@ -858,5 +565,3 @@ int X11PlatformClipboard::toGnomeClipboardTypes(ClipboardModeMask modes) const
         return gnomeClipboardTypePrimary;
     return gnomeClipboardTypeClipboard;
 }
-
-#include "x11platformclipboard.moc"
