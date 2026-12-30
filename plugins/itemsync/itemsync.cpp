@@ -507,7 +507,12 @@ QVariantMap ItemSyncSaver::copyItem(const QAbstractItemModel &, const QVariantMa
         copiedItemData.insert(mimeNoSave, noSaveData);
     }
 
-    return copiedItemData;
+    // Materialize lazy sync files into in-memory data. The returned data
+    // is used for the clipboard (where another process reads it) and
+    // moving the item to the top renames the sync files, which would
+    // otherwise invalidate the paths referenced by SyncDataFile values
+    // (#3837).
+    return materializeSyncDataFiles(copiedItemData);
 }
 
 void ItemSyncSaver::setFocus(bool focus)

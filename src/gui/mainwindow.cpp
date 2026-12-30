@@ -2180,19 +2180,27 @@ void MainWindow::addMenuItems(TrayMenu *menu, ClipboardBrowserPlaceholder *place
 
 void MainWindow::activateMenuItem(ClipboardBrowserPlaceholder *placeholder, const QVariantMap &data, bool omitPaste)
 {
-    if ( m_sharedData->moveItemOnReturnKey ) {
-        const auto itemHash = ::hash(data);
-        if (placeholder) {
-            ClipboardBrowser *c = placeholder->createBrowser();
-            if (c)
+    QVariantMap itemData = data;
+    if (placeholder) {
+        ClipboardBrowser *c = placeholder->createBrowser();
+        if (c) {
+            // Refresh the item data through the item saver before moving
+            // the item. For synchronized tabs this snapshots lazy sync-file
+            // data into memory; moving the item afterwards renames the
+            // sync files, which would invalidate the captured paths (#3837).
+            const auto itemHash = ::hash(itemData);
+            const int row = c->findItemRow(itemHash);
+            if (row >= 0)
+                itemData = c->copyIndex(c->model()->index(row, 0));
+            if ( m_sharedData->moveItemOnReturnKey )
                 c->moveToTop(itemHash);
         }
     }
 
     if ( QGuiApplication::queryKeyboardModifiers().testFlag(Qt::ShiftModifier) )
-        setClipboard( createDataMap(mimeText, data.value(mimeText) ) );
+        setClipboard( createDataMap(mimeText, itemData.value(mimeText) ) );
     else
-        setClipboard(data);
+        setClipboard(itemData);
 
     if (!m_windowForMenuPaste)
         updateFocusWindows();

@@ -200,6 +200,17 @@ void registerSyncDataFileConverter()
     qRegisterMetaType<SyncDataFile>("SyncDataFile");
 }
 
+QVariantMap materializeSyncDataFiles(const QVariantMap &itemData)
+{
+    QVariantMap materialized = itemData;
+    const int syncDataFileType = qMetaTypeId<SyncDataFile>();
+    for (auto it = materialized.begin(); it != materialized.end(); ++it) {
+        if (it.value().typeId() == syncDataFileType)
+            it.value() = it.value().value<SyncDataFile>().readAll();
+    }
+    return materialized;
+}
+
 struct Ext {
     Ext() : extension(), format() {}
 

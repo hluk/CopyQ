@@ -572,6 +572,52 @@ void ItemSyncTests::itemToClipboard()
     RUN("clipboard", "TESTING1");
 }
 
+void ItemSyncTests::itemToClipboardLarge()
+{
+    // Regression test for #3837: activating a large item (kept as a lazy
+    // sync-file reference) that is not at the top must put that item's own
+    // content on the clipboard, even with "Move item to the top" enabled
+    // (the move renames the sync files).
+    TestDir dir1(1);
+    const QString tab1 = testTab(1);
+    RUN("show" << tab1, "");
+
+    const Args args = Args() << "tab" << tab1;
+
+    // Three items larger than the default item_data_threshold (1024), so
+    // they are kept as lazy sync-file references. Each write prepends, so
+    // the tab order top-to-bottom is C..., B..., A...
+    RUN(args << R"(
+        write(0, [{'text/plain': 'A'.repeat(5000)}])
+        write(0, [{'text/plain': 'B'.repeat(5000)}])
+        write(0, [{'text/plain': 'C'.repeat(5000)}])
+        )", "");
+
+    RUN("config"
+        << "activate_closes" << "false"
+        << "activate_focuses" << "false"
+        << "activate_pastes" << "false"
+        ,
+        "activate_closes=false\n"
+        "activate_focuses=false\n"
+        "activate_pastes=false\n"
+        );
+
+    // Select the bottom item (A...) and activate it with moving enabled.
+    RUN("config" << "move" << "true", "true\n");
+    RUN(args << "selectItems" << "2", "true\n");
+    KEYS("ENTER");
+
+    WAIT_FOR_CLIPBOARD(QStringLiteral("A").repeated(5000).toUtf8());
+    RUN("clipboard().length", "5000\n");
+    RUN("clipboard().left(10)", "AAAAAAAAAA");
+
+    // The activated item moved to the top; the other items follow.
+    RUN(args << "read(0).left(10)", "AAAAAAAAAA");
+    RUN(args << "read(1).left(10)", "CCCCCCCCCC");
+    RUN(args << "read(2).left(10)", "BBBBBBBBBB");
+}
+
 void ItemSyncTests::notes()
 {
     TestDir dir1(1);

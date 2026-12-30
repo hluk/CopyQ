@@ -92,6 +92,11 @@ class ClipboardBrowser final : public QListView
          */
         void keyboardSearch(const QString &text) override;
 
+        /**
+         * Row of the item with the given hash, or -1 if there is no such item.
+         */
+        int findItemRow(uint itemHash) const { return m.findItem(itemHash); }
+
         QVariantMap copyIndex(const QModelIndex &index) const;
 
         QVariantMap copyIndexes(const QModelIndexList &indexes) const;
