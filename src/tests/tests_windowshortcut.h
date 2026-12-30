@@ -14,7 +14,7 @@ public:
 
 private slots:
 #ifdef COPYQ_GLOBAL_SHORTCUTS
-    void onlyUnmodifiedToggleMatches();
+    void onlyUnmodifiedToggleMatches() const;
 #endif
-    void completedActionsKeepOrderedIds();
+    void completedActionsKeepOrderedIds() const;
 };

@@ -22,8 +22,19 @@ namespace {
 
 // Reads and writes run on the server thread. A timer can resume a scan
 // between saves, or while a plugin running a nested event loop is saving.
-quint64 storeRevision = 0;
-bool storeBusy = false;
+class StoreChange final
+{
+public:
+    StoreChange() : m_guard(s_busy, true) { ++s_revision; }
+
+    static quint64 revision() { return s_revision; }
+    static bool inProgress() { return s_busy; }
+
+private:
+    inline static quint64 s_revision = 0;
+    inline static bool s_busy = false;
+    QScopedValueRollback<bool> m_guard;
+};
 
 /// @return File name for data file with items.
 QString itemFileName(const QString &id)
@@ -168,8 +179,7 @@ bool migrateFiles(const QString &oldDir, const QString &newDir, const QStringLis
 ItemSaverPtr loadItems(const QString &tabName, QAbstractItemModel &model, ItemFactory *itemFactory, int maxItems)
 {
     // A loader can repair a damaged tab in place.
-    ++storeRevision;
-    const QScopedValueRollback<bool> busy(storeBusy, true);
+    const StoreChange change;
     const QString tabFileName = itemFileName(tabName);
     if ( !QFile::exists(tabFileName) )
         return createTab(tabName, model, itemFactory, maxItems);
@@ -189,8 +199,7 @@ ItemSaverPtr loadItems(const QString &tabName, QAbstractItemModel &model, ItemFa
 
 bool saveItems(const QString &tabName, const QAbstractItemModel &model, const ItemSaverPtr &saver)
 {
-    ++storeRevision;
-    const QScopedValueRollback<bool> busy(storeBusy, true);
+    const StoreChange change;
     const QString tabFileName = itemFileName(tabName);
 
     if ( !QFileInfo(itemDataPath()).dir().mkpath(QStringLiteral(".")) )
@@ -231,14 +240,14 @@ bool saveItems(const QString &tabName, const QAbstractItemModel &model, const It
 
 void removeItems(const QString &tabName)
 {
-    ++storeRevision;
+    const StoreChange change;
     const QString tabFileName = itemFileName(tabName);
     QFile::remove(tabFileName);
 }
 
 bool moveItems(const QString &oldId, const QString &newId)
 {
-    ++storeRevision;
+    const StoreChange change;
     const QString oldFileName = itemFileName(oldId);
     const QString newFileName = itemFileName(newId);
 
@@ -267,9 +276,9 @@ bool moveItems(const QString &oldId, const QString &newId)
 ItemFileCleanup::ItemFileCleanup(const QStringList &tabNames, const Encryption::EncryptionKey *encryptionKey)
     : m_tabs(tabNames)
     , m_root(itemDataPath())
-    , m_revision(storeRevision)
+    , m_revision(StoreChange::revision())
 {
-    if (storeBusy || m_root.isEmpty() || !QDir(m_root).exists())
+    if (StoreChange::inProgress() || m_root.isEmpty() || !QDir(m_root).exists())
         return;
 
     QStringList files;
@@ -290,7 +299,8 @@ ItemFileCleanup::~ItemFileCleanup() = default;
 ItemFileCleanup::Result ItemFileCleanup::run(const QStringList &tabNames, QDeadlineTimer deadline)
 {
     // A newly saved item may now reference a previously orphaned file.
-    if (storeBusy || storeRevision != m_revision || m_tabs != tabNames || m_root != itemDataPath()) {
+    if (StoreChange::inProgress() || StoreChange::revision() != m_revision
+            || m_tabs != tabNames || m_root != itemDataPath()) {
         m_dirs.reset();
         return Result::Invalidated;
     }

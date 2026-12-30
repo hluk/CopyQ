@@ -17,6 +17,7 @@
 #include <QTest>
 
 #include <memory>
+#include <utility>
 
 namespace {
 
@@ -51,13 +52,13 @@ ClipboardDataTests::ClipboardDataTests(const TestInterfacePtr &, QObject *parent
     setProperty("CopyQ_test_id", QStringLiteral("clipboarddata"));
 }
 
-void ClipboardDataTests::initTestCase()
+void ClipboardDataTests::initTestCase() const
 {
     registerDataFileConverter();
     QMetaType::registerConverter(&ImageSource::read);
 }
 
-void ClipboardDataTests::imageReadOnce()
+void ClipboardDataTests::imageReadOnce() const
 {
     const auto png = imageBytes("png", Qt::red);
     const auto bmp = imageBytes("bmp", Qt::blue);
@@ -82,7 +83,7 @@ void ClipboardDataTests::imageReadOnce()
     QCOMPARE(mime->imageData().value<QImage>().pixelColor(0, 0), QColor(Qt::red));
 }
 
-void ClipboardDataTests::imageFormatFallback()
+void ClipboardDataTests::imageFormatFallback() const
 {
     const auto bmp = imageBytes("bmp", Qt::blue);
     QVERIFY(!bmp.isEmpty());
@@ -97,7 +98,7 @@ void ClipboardDataTests::imageFormatFallback()
     QCOMPARE(mime->imageData().value<QImage>().pixelColor(0, 0), QColor(Qt::blue));
 }
 
-void ClipboardDataTests::animatedImageIsPreserved()
+void ClipboardDataTests::animatedImageIsPreserved() const
 {
     if ( !QMovie::supportedFormats().contains("gif") )
         QSKIP("GIF reader is not installed");
@@ -119,12 +120,12 @@ void ClipboardDataTests::animatedImageIsPreserved()
     QVERIFY(!mime->hasImage());
 }
 
-void ClipboardDataTests::externalDataRoundTrip()
+void ClipboardDataTests::externalDataRoundTrip() const
 {
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     const auto savedPath = qApp->property("CopyQ_item_data_path");
-    const auto restorePath = qScopeGuard([&] { qApp->setProperty("CopyQ_item_data_path", savedPath); });
+    const auto restorePath = qScopeGuard([&savedPath] { qApp->setProperty("CopyQ_item_data_path", savedPath); });
     qApp->setProperty("CopyQ_item_data_path", dir.path());
 
     const QByteArray payload("file contents");
@@ -141,14 +142,15 @@ void ClipboardDataTests::externalDataRoundTrip()
     QVERIFY(deserializeData(&loaded, &tab));
     QVERIFY(loaded.moveRows({}, 1, 1, {}, 0));
 
-    for (const int threshold : {4, 0, 4, int(payload.size()), -1, 4}) {
+    for (const auto &[threshold, expected] : {
+            std::pair{4, 1}, std::pair{0, 2}, std::pair{4, 1},
+            std::pair{int(payload.size()), 0}, std::pair{-1, 0}, std::pair{4, 1}}) {
         QBuffer result;
         QVERIFY(result.open(QIODevice::ReadWrite));
         QVERIFY(serializeData(loaded, &result, threshold));
         QVERIFY(result.seek(0));
         QStringList files;
         QVERIFY(itemDataFiles(&result, &files));
-        const int expected = threshold == 0 ? 2 : (threshold == 4 ? 1 : 0);
         QCOMPARE(files.size(), expected);
         QVERIFY(result.seek(0));
         ClipboardModel restored;
@@ -159,12 +161,12 @@ void ClipboardDataTests::externalDataRoundTrip()
     }
 }
 
-void ClipboardDataTests::keepVerifiedFileReference()
+void ClipboardDataTests::keepVerifiedFileReference() const
 {
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     const auto savedPath = qApp->property("CopyQ_item_data_path");
-    const auto restorePath = qScopeGuard([&] { qApp->setProperty("CopyQ_item_data_path", savedPath); });
+    const auto restorePath = qScopeGuard([&savedPath] { qApp->setProperty("CopyQ_item_data_path", savedPath); });
     qApp->setProperty("CopyQ_item_data_path", dir.path());
 
     ClipboardModel original;

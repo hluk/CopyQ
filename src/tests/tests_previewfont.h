@@ -13,12 +13,12 @@ public:
     explicit PreviewFontTests(const TestInterfacePtr &, QObject *parent = nullptr);
 
 private slots:
-    void leavesPlainTextAndSingleFontAlone();
-    void choosesInstalledFamilyWithoutChangingSelection();
-    void leavesComplexTextAndObjectsAlone();
-    void respectsSubstitutions();
-    void leavesMissingFamiliesToQt();
-    void handlesMultipleBlocks();
-    void combinesColorChangesWithoutCoveringMissingGlyphs();
+    void leavesPlainTextAndSingleFontAlone() const;
+    void choosesInstalledFamilyWithoutChangingSelection() const;
+    void leavesComplexTextAndObjectsAlone() const;
+    void respectsSubstitutions() const;
+    void leavesMissingFamiliesToQt() const;
+    void handlesMultipleBlocks() const;
+    void combinesColorChangesWithoutCoveringMissingGlyphs() const;
 };
 #endif

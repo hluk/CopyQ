@@ -30,7 +30,7 @@ PreviewFontTests::PreviewFontTests(const TestInterfacePtr &, QObject *parent)
     setProperty("CopyQ_test_id", QStringLiteral("previewfont"));
 }
 
-void PreviewFontTests::leavesPlainTextAndSingleFontAlone()
+void PreviewFontTests::leavesPlainTextAndSingleFontAlone() const
 {
     QTextDocument doc;
     doc.setPlainText(QStringLiteral("plain"));
@@ -45,7 +45,7 @@ void PreviewFontTests::leavesPlainTextAndSingleFontAlone()
     QVERIFY(doc.firstBlock().layout()->formats().isEmpty());
 }
 
-void PreviewFontTests::choosesInstalledFamilyWithoutChangingSelection()
+void PreviewFontTests::choosesInstalledFamilyWithoutChangingSelection() const
 {
     const auto name = installedFamily();
     QVERIFY(!name.isEmpty());
@@ -69,7 +69,7 @@ void PreviewFontTests::choosesInstalledFamilyWithoutChangingSelection()
     QVERIFY(!ranges.constFirst().format.hasProperty(QTextFormat::ForegroundBrush));
 }
 
-void PreviewFontTests::leavesComplexTextAndObjectsAlone()
+void PreviewFontTests::leavesComplexTextAndObjectsAlone() const
 {
     const auto name = installedFamily();
     QVERIFY(!name.isEmpty());
@@ -89,7 +89,7 @@ void PreviewFontTests::leavesComplexTextAndObjectsAlone()
     QVERIFY(doc.firstBlock().layout()->formats().isEmpty());
 }
 
-void PreviewFontTests::respectsSubstitutions()
+void PreviewFontTests::respectsSubstitutions() const
 {
     const auto name = installedFamily();
     QVERIFY(!name.isEmpty());
@@ -103,7 +103,7 @@ void PreviewFontTests::respectsSubstitutions()
     QVERIFY(doc.firstBlock().layout()->formats().isEmpty());
 }
 
-void PreviewFontTests::leavesMissingFamiliesToQt()
+void PreviewFontTests::leavesMissingFamiliesToQt() const
 {
     QTextDocument doc;
     QTextCharFormat fmt;
@@ -115,7 +115,9 @@ void PreviewFontTests::leavesMissingFamiliesToQt()
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
     const auto script = QChar::Script_Latin;
     const auto saved = QFontDatabase::applicationFallbackFontFamilies(script);
-    const auto restore = qScopeGuard([&] { QFontDatabase::setApplicationFallbackFontFamilies(script, saved); });
+    const auto restore = qScopeGuard([script, &saved] {
+        QFontDatabase::setApplicationFallbackFontFamilies(script, saved);
+    });
     QFontDatabase::setApplicationFallbackFontFamilies(script, {installedFamily()});
     doc.clear();
     QTextCursor(&doc).insertText(QStringLiteral("fallback"), fmt);
@@ -124,7 +126,7 @@ void PreviewFontTests::leavesMissingFamiliesToQt()
 #endif
 }
 
-void PreviewFontTests::handlesMultipleBlocks()
+void PreviewFontTests::handlesMultipleBlocks() const
 {
     const auto name = installedFamily();
     QVERIFY(!name.isEmpty());
@@ -145,7 +147,7 @@ void PreviewFontTests::handlesMultipleBlocks()
     QCOMPARE(ranges.constFirst().length, 4);
 }
 
-void PreviewFontTests::combinesColorChangesWithoutCoveringMissingGlyphs()
+void PreviewFontTests::combinesColorChangesWithoutCoveringMissingGlyphs() const
 {
     const auto name = installedFamily();
     QVERIFY(!name.isEmpty());

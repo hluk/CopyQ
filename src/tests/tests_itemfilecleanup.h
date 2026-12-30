@@ -13,10 +13,11 @@ public:
     explicit ItemFileCleanupTests(const TestInterfacePtr &, QObject *parent = nullptr);
 
 private slots:
-    void keepsReferencesAcrossBatches();
-    void invalidatesOnSave();
-    void invalidatesOnMoveAndRemove();
-    void changedTabsAndRootStopCleanup();
-    void unreadableIndexStopsCleanup();
-    void invalidItemHeaderStopsCleanup();
+    void keepsReferencesAcrossBatches() const;
+    void invalidatesOnSave() const;
+    void skipsCleanupWhileSaving() const;
+    void invalidatesOnMoveAndRemove() const;
+    void changedTabsAndRootStopCleanup() const;
+    void unreadableIndexStopsCleanup() const;
+    void invalidItemHeaderStopsCleanup() const;
 };

@@ -444,6 +444,29 @@ QString dataFilePath(const QByteArray &bytes, bool create = false)
             QStringLiteral("%1/%2.dat").arg(subpath, sha.mid(48)) );
 }
 
+QString writeDataFile(QByteArray bytes, const Encryption::EncryptionKey *encryptionKey)
+{
+    if (encryptionKey && encryptionKey->isValid()) {
+        bytes = Encryption::encrypt(bytes, *encryptionKey);
+        if (bytes.isEmpty()) {
+            qCCritical(serializeCategory) << "Failed to encrypt data file content";
+            return {};
+        }
+    }
+
+    const auto path = dataFilePath(bytes, true);
+    if (path.isEmpty() || QFile::exists(path))
+        return path;
+
+    QSaveFile file(path);
+    file.setDirectWriteFallback(false);
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit()) {
+        qCCritical(serializeCategory) << "Failed to create data file" << path << ":" << file.errorString();
+        return {};
+    }
+    return path;
+}
+
 void serializeDataItems(QDataStream *stream, const QVariantMap &data, int itemDataThreshold, const Encryption::EncryptionKey *encryptionKey = nullptr)
 {
     const qint32 size = data.size();
@@ -461,60 +484,35 @@ void serializeDataItems(QDataStream *stream, const QVariantMap &data, int itemDa
 
         const bool external = forcedFile || (itemDataThreshold >= 0 &&
                 (dataFile ? dataFile->exceedsThreshold(itemDataThreshold) : bytes.size() > itemDataThreshold));
-        if (external) {
-            const bool shouldEncrypt = encryptionKey && encryptionKey->isValid();
-            const bool reuseFile = dataFile && dataFile->sameEncryption(encryptionKey);
-            QString path;
-            if (!reuseFile) {
-                if (dataFile)
-                    bytes = value.toByteArray();
-                if (shouldEncrypt) {
-                    bytes = Encryption::encrypt(bytes, *encryptionKey);
-                    if ( bytes.isEmpty() ) {
-                        qCCritical(serializeCategory) << "Failed to encrypt data file content";
-                        stream->setStatus(QDataStream::WriteFailed);
-                        return;
-                    }
-                }
-                path = dataFilePath(bytes, true);
-                if ( path.isEmpty() ) {
-                    stream->setStatus(QDataStream::WriteFailed);
-                    return;
-                }
-                if ( !QFile::exists(path) ) {
-                    QSaveFile f(path);
-                    f.setDirectWriteFallback(false);
-                    if ( !f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit() ) {
-                        qCCritical(serializeCategory) << "Failed to create data file" << path << ":"
-                            << f.errorString();
-                        stream->setStatus(QDataStream::WriteFailed);
-                        f.cancelWriting();
-                        return;
-                    }
-                }
-            }
-
-            // Always use FILE prefix in MIME type
-            if (forcedFile)
-                *stream << compressMime(mime);
-            else
-                *stream << compressMime(mimeFilePrefix + mime);
-
-            *stream << /* compressData = */ false;
-
-            // When encryption is enabled, serialize DataFile with encryption key
-            // Otherwise, serialize just the path for backward compatibility
-            if (shouldEncrypt)
-                *stream << (reuseFile ? *dataFile : DataFile(path, *encryptionKey));
-            else
-                *stream << (reuseFile ? dataFile->pathUtf8() : path.toUtf8());
-        } else {
+        if (!external) {
             if (dataFile)
                 bytes = value.toByteArray();
             *stream << compressMime(mime)
                     << /* compressData = */ false
                     << bytes;
+            continue;
         }
+
+        const bool reuseFile = dataFile && dataFile->sameEncryption(encryptionKey);
+        QString path;
+        if (!reuseFile) {
+            if (dataFile)
+                bytes = value.toByteArray();
+            path = writeDataFile(std::move(bytes), encryptionKey);
+            if (path.isEmpty()) {
+                stream->setStatus(QDataStream::WriteFailed);
+                return;
+            }
+        }
+
+        *stream << compressMime(forcedFile ? mime : mimeFilePrefix + mime)
+                << /* compressData = */ false;
+
+        // Plain files use just the path for backward compatibility.
+        if (encryptionKey && encryptionKey->isValid())
+            *stream << (reuseFile ? *dataFile : DataFile(path, *encryptionKey));
+        else
+            *stream << (reuseFile ? dataFile->pathUtf8() : path.toUtf8());
     }
 }
 
@@ -808,12 +806,11 @@ bool itemDataFiles(QIODevice *file, QStringList *files, const Encryption::Encryp
             if ( !readOrError(&out, &tmpBytes, "Failed to read item data (v2)") )
                 return false;
 
-            if (hasDataFile) {
-                if (tmpBytes.isEmpty())
-                    return false;
-                const auto path = QString::fromUtf8(tmpBytes);
-                files->append(path);
-            }
+            if (!hasDataFile)
+                continue;
+            if (tmpBytes.isEmpty())
+                return false;
+            files->append(QString::fromUtf8(tmpBytes));
         }
     }
 

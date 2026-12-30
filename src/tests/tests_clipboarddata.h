@@ -11,10 +11,10 @@ public:
     explicit ClipboardDataTests(const TestInterfacePtr &test, QObject *parent = nullptr);
 
 private slots:
-    void initTestCase();
-    void imageReadOnce();
-    void imageFormatFallback();
-    void animatedImageIsPreserved();
-    void externalDataRoundTrip();
-    void keepVerifiedFileReference();
+    void initTestCase() const;
+    void imageReadOnce() const;
+    void imageFormatFallback() const;
+    void animatedImageIsPreserved() const;
+    void externalDataRoundTrip() const;
+    void keepVerifiedFileReference() const;
 };

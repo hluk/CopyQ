@@ -50,8 +50,7 @@ bool WinPlatformClipboard::isHidden(const QMimeData &data) const
 qint64 WinPlatformClipboard::imageOwnerPid() const
 {
     const HWND owner = GetClipboardOwner();
-    DWORD pid = 0;
-    if (owner && IsClipboardFormatAvailable(CF_DIB) && GetWindowThreadProcessId(owner, &pid))
+    if (DWORD pid = 0; owner && IsClipboardFormatAvailable(CF_DIB) && GetWindowThreadProcessId(owner, &pid))
         return pid;
     return 0;
 }

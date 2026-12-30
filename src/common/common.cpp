@@ -29,6 +29,7 @@
 using Encoding = std::optional<QStringConverter::Encoding>;
 
 #include <algorithm>
+#include <array>
 #include <iterator>
 #include <memory>
 #include <utility>
@@ -275,14 +276,14 @@ QMimeData* createMimeData(const QVariantMap &data)
         const char *format;
         QByteArray bytes;
     };
-    ImageFormat images[] = {
+    std::array<ImageFormat, 3> images{{
         {data.constFind(QStringLiteral("image/png")), "png", {}},
         {data.constFind(QStringLiteral("image/bmp")), "bmp", {}},
         {data.constFind(QStringLiteral("application/x-qt-image")), nullptr, {}}
-    };
+    }};
     bool hasImage = false;
-    auto untried = std::begin(images);
-    while ( !hasImage && untried != std::end(images) ) {
+    auto untried = images.begin();
+    while ( !hasImage && untried != images.end() ) {
         auto &image = *untried++;
         if ( image.it == data.constEnd() )
             continue;
@@ -296,7 +297,7 @@ QMimeData* createMimeData(const QVariantMap &data)
         if ( it.key() == mimeClipboardMode )
             continue;
 
-        auto image = std::find_if(std::begin(images), untried,
+        auto image = std::find_if(images.begin(), untried,
                                   [it](const ImageFormat &format) { return format.it == it; });
         QByteArray bytes = image == untried
                 ? it.value().toByteArray() : std::move(image->bytes);

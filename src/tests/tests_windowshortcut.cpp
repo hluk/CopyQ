@@ -16,7 +16,7 @@ WindowShortcutTests::WindowShortcutTests(const TestInterfacePtr &, QObject *pare
 }
 
 #ifdef COPYQ_GLOBAL_SHORTCUTS
-void WindowShortcutTests::onlyUnmodifiedToggleMatches()
+void WindowShortcutTests::onlyUnmodifiedToggleMatches() const
 {
     Command toggle;
     for (const auto &command : globalShortcutCommands()) {
@@ -51,7 +51,7 @@ void WindowShortcutTests::onlyUnmodifiedToggleMatches()
 }
 #endif
 
-void WindowShortcutTests::completedActionsKeepOrderedIds()
+void WindowShortcutTests::completedActionsKeepOrderedIds() const
 {
     ActionTableModel model;
     model.setMaxRowCount(4);

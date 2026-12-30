@@ -16,15 +16,23 @@
 #include <QTest>
 #include <QUuid>
 
+#include <utility>
+
 namespace {
 
 using Result = ItemFileCleanup::Result;
 
 class TestSaver final : public ItemSaverInterface {
 public:
-    bool saveItems(const QString &, const QAbstractItemModel &model, QIODevice *file) override
+    bool cleanupWhileSaving = false;
+
+    bool saveItems(const QString &name, const QAbstractItemModel &model, QIODevice *file) override
     {
-        return serializeData(model, file, 0);
+        if (!serializeData(model, file, 0))
+            return false;
+        if (cleanupWhileSaving)
+            cleanDataFiles({name});
+        return true;
     }
 };
 
@@ -45,7 +53,7 @@ struct Store {
                 + QString::fromLatin1(tab.toUtf8().toBase64()) + QStringLiteral(".dat");
     }
 
-    bool save(const QString &name, const QByteArray &payload)
+    bool save(const QString &name, const QByteArray &payload) const
     {
         ClipboardModel model;
         model.insertItem({{mimeText, payload}}, 0);
@@ -53,7 +61,7 @@ struct Store {
     }
 
     // Writing to a buffer creates an external file without a saved reference.
-    QString createFile(const QByteArray &payload)
+    QString createFile(const QByteArray &payload) const
     {
         ClipboardModel model;
         model.insertItem({{mimeText, payload}}, 0);
@@ -74,7 +82,7 @@ ItemFileCleanupTests::ItemFileCleanupTests(const TestInterfacePtr &, QObject *pa
     setProperty("CopyQ_test_id", QStringLiteral("itemfilecleanup"));
 }
 
-void ItemFileCleanupTests::keepsReferencesAcrossBatches()
+void ItemFileCleanupTests::keepsReferencesAcrossBatches() const
 {
     Store store;
     QVERIFY(store.dir.isValid());
@@ -100,7 +108,7 @@ void ItemFileCleanupTests::keepsReferencesAcrossBatches()
     QVERIFY(QFile::exists(second));
 }
 
-void ItemFileCleanupTests::invalidatesOnSave()
+void ItemFileCleanupTests::invalidatesOnSave() const
 {
     Store store;
     QVERIFY(store.dir.isValid());
@@ -110,17 +118,42 @@ void ItemFileCleanupTests::invalidatesOnSave()
     ItemFileCleanup cleanup(store.tabs, nullptr);
     QCOMPARE(cleanup.run(store.tabs, QDeadlineTimer(0)), Result::Pending);
     // Save an existing, still unvisited file. Its modification time does not change.
-    int i = QFile::exists(paths[0]) ? 0 : 1;
-    QVERIFY(QFile::exists(paths[i]));
-    QVERIFY(store.save(store.tab, QByteArray::number(i)));
+    const int savedIndex = QFile::exists(paths[0]) ? 0 : 1;
+    const auto savedPath = paths.at(savedIndex);
+    QVERIFY(QFile::exists(savedPath));
+    QVERIFY(store.save(store.tab, QByteArray::number(savedIndex)));
     QCOMPARE(cleanup.run(store.tabs, QDeadlineTimer::Forever), Result::Invalidated);
-    QVERIFY(QFile::exists(paths[i]));
+    QVERIFY(QFile::exists(savedPath));
     cleanDataFiles(store.tabs);
-    for (int j = 0; j < paths.size(); ++j)
-        QCOMPARE(QFile::exists(paths[j]), i == j);
+    for (const auto &path : std::as_const(paths))
+        QCOMPARE(QFile::exists(path), path == savedPath);
 }
 
-void ItemFileCleanupTests::invalidatesOnMoveAndRemove()
+void ItemFileCleanupTests::skipsCleanupWhileSaving() const
+{
+    Store store;
+    QVERIFY(store.dir.isValid());
+    const QByteArray payload("pending");
+    const auto pending = store.createFile(payload);
+    const auto unused = store.createFile("unused");
+    QVERIFY(QFile::exists(pending));
+    QVERIFY(QFile::exists(unused));
+
+    // A plugin may process events after writing data but before the tab is committed.
+    ClipboardModel model;
+    model.insertItem({{mimeText, payload}}, 0);
+    const auto saver = std::make_shared<TestSaver>();
+    saver->cleanupWhileSaving = true;
+    QVERIFY(saveItems(store.tab, model, saver));
+    QVERIFY(QFile::exists(pending));
+    QVERIFY(QFile::exists(unused));
+
+    cleanDataFiles(store.tabs);
+    QVERIFY(QFile::exists(pending));
+    QVERIFY(!QFile::exists(unused));
+}
+
+void ItemFileCleanupTests::invalidatesOnMoveAndRemove() const
 {
     Store store;
     QVERIFY(store.dir.isValid());
@@ -137,7 +170,7 @@ void ItemFileCleanupTests::invalidatesOnMoveAndRemove()
     QVERIFY(!QFile::exists(path));
 }
 
-void ItemFileCleanupTests::changedTabsAndRootStopCleanup()
+void ItemFileCleanupTests::changedTabsAndRootStopCleanup() const
 {
     Store store;
     QVERIFY(store.dir.isValid());
@@ -150,7 +183,7 @@ void ItemFileCleanupTests::changedTabsAndRootStopCleanup()
     QVERIFY(QFile::exists(path));
 }
 
-void ItemFileCleanupTests::unreadableIndexStopsCleanup()
+void ItemFileCleanupTests::unreadableIndexStopsCleanup() const
 {
     Store store;
     QVERIFY(store.dir.isValid());
@@ -164,7 +197,7 @@ void ItemFileCleanupTests::unreadableIndexStopsCleanup()
     QVERIFY(QFile::exists(path));
 }
 
-void ItemFileCleanupTests::invalidItemHeaderStopsCleanup()
+void ItemFileCleanupTests::invalidItemHeaderStopsCleanup() const
 {
     Store store;
     QVERIFY(store.dir.isValid());
