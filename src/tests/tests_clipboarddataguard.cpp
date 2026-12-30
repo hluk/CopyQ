@@ -2,8 +2,11 @@
 #include "tests_clipboarddataguard.h"
 
 #include "common/clipboarddataguard.h"
+#include "common/common.h"
+#include "common/mimetypes.h"
 
 #include <QCoreApplication>
+#include <QImage>
 #include <QMimeData>
 #include <QSet>
 #include <QTest>
@@ -12,6 +15,24 @@
 
 #include <memory>
 #include <new>
+
+namespace {
+
+class ImageTrackingMimeData final : public QMimeData {
+public:
+    mutable QStringList imageReads;
+
+protected:
+    QVariant retrieveData(const QString &mime, QMetaType type) const override
+    {
+        if (mime == QLatin1String("application/x-qt-image")
+                || mime == QLatin1String("image/png") || mime == QLatin1String("image/bmp"))
+            imageReads.append(mime);
+        return QMimeData::retrieveData(mime, type);
+    }
+};
+
+} // namespace
 
 ClipboardDataGuardTests::ClipboardDataGuardTests(const TestInterfacePtr &, QObject *parent)
     : QObject(parent)
@@ -31,6 +52,56 @@ protected:
 private:
     QSet<QString> m_throwMimes;
 };
+
+void ClipboardDataGuardTests::cloneTextSkipsImageData()
+{
+    ImageTrackingMimeData source;
+    source.setText(QStringLiteral("text"));
+    QImage image(2, 2, QImage::Format_RGB32);
+    image.fill(Qt::green);
+    source.setImageData(image);
+
+    // The script clipboard() asks for several alternative text formats.
+    const auto text = cloneData(&source, {mimeTextUtf8, mimeText, mimeUriList});
+    QCOMPARE(text.value(mimeText).toByteArray(), QByteArray("text"));
+    QVERIFY(source.imageReads.isEmpty());
+
+    // An absent owner or note must not defeat the monitor's text preference.
+    const auto monitored = cloneData(&source, {mimeText, mimeOwner, mimeItemNotes,
+                                               "image/svg+xml", "image/png", "image/gif"});
+    QCOMPARE(monitored, text);
+    QVERIFY(source.imageReads.isEmpty());
+}
+
+void ClipboardDataGuardTests::cloneOnlyRequestedImageFormats()
+{
+    ImageTrackingMimeData source;
+    QImage image(2, 2, QImage::Format_RGB32);
+    image.fill(Qt::blue);
+    source.setImageData(image);
+
+    QVERIFY(cloneData(&source, {mimeOwner}).isEmpty());
+    QVERIFY(source.imageReads.isEmpty());
+    QVERIFY(cloneData(&source, {mimeTextUtf8, mimeText, mimeUriList}).isEmpty());
+    QVERIFY(source.imageReads.isEmpty());
+    QVERIFY(cloneData(&source, {"image/x-copyq-unsupported"}).isEmpty());
+    QVERIFY(source.imageReads.isEmpty());
+
+    const auto png = cloneData(&source, {"image/png"});
+    QCOMPARE(QImage::fromData(png.value("image/png").toByteArray()), image);
+    QVERIFY(!source.imageReads.isEmpty());
+}
+
+void ClipboardDataGuardTests::clonePreservesSvgWithText()
+{
+    ImageTrackingMimeData source;
+    source.setText(QStringLiteral("text"));
+    source.setData("image/svg+xml", "<svg/>");
+    const auto data = cloneData(&source, {mimeText, "image/svg+xml", "image/png"});
+    QCOMPARE(data.value(mimeText).toByteArray(), QByteArray("text"));
+    QCOMPARE(data.value("image/svg+xml").toByteArray(), QByteArray("<svg/>"));
+    QVERIFY(source.imageReads.isEmpty());
+}
 
 void ClipboardDataGuardTests::badAllocData()
 {

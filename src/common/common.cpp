@@ -58,13 +58,6 @@ void cloneImageData(
         const QImage &image, const QString &format,
         const QString &mime, QVariantMap *dataMap)
 {
-    if (image.isNull())
-        return;
-
-    // Omit converting unsupported formats (takes too much time and still fails).
-    if ( !QImageWriter::supportedImageFormats().contains(format.toUtf8()) )
-        return;
-
     QBuffer buffer;
     bool saved = image.save(&buffer, format.toUtf8().constData());
 
@@ -160,40 +153,41 @@ QVariantMap cloneData(ClipboardDataGuard &data, const QStringList &formats)
 {
     QVariantMap newdata;
 
-    /*
-     Some apps provide images even when copying huge spreadsheet, this can
-     block those apps while generating and providing the data.
+    // Rendering e.g. a large spreadsheet as an image can block the source
+    // application. Prefer text but still read SVG and other XML formats.
+    const bool preferText = formats.contains(mimeText) && data.hasText();
 
-     This code removes ignores any image data if text is available.
-
-     Images in SVG and other XML formats are expected to be relatively small
-     so these doesn't have to be ignored.
-     */
-    const bool skipBinaryImageFormats = formats.contains(mimeText) && data.hasText();
-
+    QList<QByteArray> writableFormats;
     QStringList imageFormats;
     for (const auto &mime : formats) {
-        if (isBinaryImageFormat(mime)) {
-            if (!skipBinaryImageFormats)
-                imageFormats.append(mime);
-        } else {
+        if (!isBinaryImageFormat(mime)) {
             const QByteArray bytes = data.getUtf8Data(mime);
-            if ( bytes.isEmpty() )
-                imageFormats.append(mime);
-            else
+            if (!bytes.isEmpty()) {
                 newdata.insert(mime, bytes);
+                continue;
+            }
         }
+
+        // Even a missing SVG or metadata field must not force the source
+        // to render pixels when we already have text.
+        if (preferText)
+            continue;
+
+        const QString format = getImageFormatFromMime(mime);
+        if (format.isEmpty())
+            continue;
+        if (writableFormats.isEmpty())
+            writableFormats = QImageWriter::supportedImageFormats();
+        if (writableFormats.contains(format.toUtf8()))
+            imageFormats.append(mime);
     }
 
     // Retrieve images last since this can take a while.
     if ( !imageFormats.isEmpty() ) {
         const QImage image = data.getImageData();
         if ( canCloneImageData(image) ) {
-            for (const auto &mime : imageFormats) {
-                const QString format = getImageFormatFromMime(mime);
-                if ( !format.isEmpty() )
-                    cloneImageData(image, format, mime, &newdata);
-            }
+            for (const auto &mime : imageFormats)
+                cloneImageData(image, getImageFormatFromMime(mime), mime, &newdata);
         }
     }
 
