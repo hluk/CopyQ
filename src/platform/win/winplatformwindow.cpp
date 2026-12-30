@@ -8,6 +8,7 @@
 #include "common/sleeptimer.h"
 
 #include <QApplication>
+#include <QDeadlineTimer>
 #include <QElapsedTimer>
 #include <QString>
 #include <QVector>
@@ -100,13 +101,34 @@ bool raiseWindow(HWND window)
     return raiseWindowHelper(window);
 }
 
-bool isKeyPressed(int key)
+HWND foregroundFocus(HWND window)
 {
-    return GetKeyState(key) & 0x8000;
+    if (!window || window != GetForegroundWindow() || !IsWindowVisible(window))
+        return nullptr;
+
+    DWORD pid = 0;
+    const DWORD thread = GetWindowThreadProcessId(window, &pid);
+    if (!thread || pid == GetCurrentProcessId())
+        return nullptr;
+
+    GUITHREADINFO info{};
+    info.cbSize = sizeof(info);
+    constexpr DWORD transient =
+        GUI_INMENUMODE | GUI_INMOVESIZE | GUI_POPUPMENUMODE | GUI_SYSTEMMENUMODE;
+    if (!GetGUIThreadInfo(thread, &info) || info.hwndActive != window
+            || !info.hwndFocus || (info.flags & transient))
+        return nullptr;
+    if (info.hwndFocus != window && !IsChild(window, info.hwndFocus))
+        return nullptr;
+
+    return info.hwndFocus;
 }
 
-bool isModifierPressed()
+bool isModifierPressed(bool async = false)
 {
+    const auto isKeyPressed = [async](int key) {
+        return (async ? GetAsyncKeyState(key) : GetKeyState(key)) < 0;
+    };
     return isKeyPressed(VK_LWIN)
         || isKeyPressed(VK_RWIN)
         || isKeyPressed(VK_LCONTROL)
@@ -142,6 +164,37 @@ bool sendInputs(QVector<INPUT> input, HWND wnd)
     return true;
 }
 
+bool sendChord(WORD modifier, WORD key, HWND window)
+{
+    return sendInputs({
+        createInput(modifier),
+        createInput(key),
+        createInput(key, KEYEVENTF_KEYUP),
+        createInput(modifier, KEYEVENTF_KEYUP)
+    }, window);
+}
+
+bool pasteWhileFocused(HWND window, HWND focus, WORD modifier, WORD key, int timeoutMs)
+{
+    // With no focus change, key releases go to the other application's
+    // input queue. Recheck the target whenever we process events.
+    const QDeadlineTimer deadline(timeoutMs, Qt::PreciseTimer);
+    for (;;) {
+        const bool pressed = isModifierPressed(true);
+        if (foregroundFocus(window) != focus)
+            return false;
+        if (!pressed)
+            return sendChord(modifier, key, window);
+
+        const auto remaining = deadline.remainingTime();
+        if (remaining <= 0) {
+            logWindowWarning("Failed to simulate key presses while modifiers are pressed", window);
+            return false;
+        }
+        waitMs(int(qMin<qint64>(remaining, 8)));
+    }
+}
+
 } // namespace
 
 WinPlatformWindow::WinPlatformWindow(HWND window)
@@ -164,6 +217,7 @@ QString WinPlatformWindow::getTitle()
 
 void WinPlatformWindow::raise()
 {
+    m_raised = true;
     raiseWindow(m_window);
 }
 
@@ -171,10 +225,25 @@ bool WinPlatformWindow::pasteFromClipboard()
 {
     const AppConfig config;
 
-    if ( pasteWithCtrlV(*this, config) )
-        return sendKeyPress(VK_LCONTROL, 'V', config);
+    const bool ctrlV = pasteWithCtrlV(*this, config);
+    const WORD modifier = ctrlV ? VK_LCONTROL : VK_LSHIFT;
+    const WORD key = ctrlV ? 'V' : VK_INSERT;
 
-    return sendKeyPress(VK_LSHIFT, VK_INSERT, config);
+    // A window raised by the main window or tray may still be gaining focus.
+    // Keep custom timings intact, including short modifier release timeouts.
+    const int afterRaise = config.option<Config::window_wait_after_raised_ms>();
+    const int timeout = config.option<Config::window_wait_for_modifier_released_ms>();
+    if (!m_raised && config.option<Config::window_wait_before_raise_ms>() == 0
+            && afterRaise == Config::window_wait_after_raised_ms::defaultValue()
+            && timeout == Config::window_wait_for_modifier_released_ms::defaultValue()
+            && config.option<Config::window_key_press_time_ms>() == 0) {
+        if (const HWND focus = foregroundFocus(m_window)) {
+            // Allow the same total time to release a held shortcut as before.
+            return pasteWhileFocused(m_window, focus, modifier, key, afterRaise + timeout);
+        }
+    }
+
+    return sendKeyPress(modifier, key, config);
 }
 
 bool WinPlatformWindow::copyToClipboard()
@@ -210,14 +279,8 @@ bool WinPlatformWindow::sendKeyPress(WORD modifier, WORD key, const AppConfig &c
     }
 
     const int keyPressTimeMs = config.option<Config::window_key_press_time_ms>();
-    if (keyPressTimeMs <= 0) {
-        return sendInputs({
-           createInput(modifier),
-           createInput(key),
-           createInput(key, KEYEVENTF_KEYUP),
-           createInput(modifier, KEYEVENTF_KEYUP)
-        }, m_window);
-    }
+    if (keyPressTimeMs <= 0)
+        return sendChord(modifier, key, m_window);
 
     const bool sent = sendInputs({
         createInput(modifier),
