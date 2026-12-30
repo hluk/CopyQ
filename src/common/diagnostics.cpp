@@ -4,6 +4,7 @@
 
 #include "common/audioplayer.h"
 #include "common/config.h"
+#include "common/gnomeclipboard.h"
 #include "common/log.h"
 #include "common/version.h"
 #include "item/serialize.h"
@@ -104,6 +105,9 @@ QMap<QString, QString> infoMap()
         {"Arch", QSysInfo::buildAbi()},
         {"Audio", audioBackendVersion()},
         {"Compiler", compilerName()},
+#if defined(Q_OS_LINUX) && defined(QT_DBUS_LIB)
+        {"GNOME extension", GnomeClipboardExtensionClient::diagnosticStatus()},
+#endif
 #ifdef WITH_NATIVE_NOTIFICATIONS
         {"KNotifications", KNOTIFICATIONS_VERSION_STRING},
 #   ifdef KSTATUSNOTIFIERITEM_VERSION_STRING

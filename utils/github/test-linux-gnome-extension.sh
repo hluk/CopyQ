@@ -147,6 +147,13 @@ COPYQ_WAIT_FOR_SERVER_MS=5000 "$COPYQ_TESTS_EXECUTABLE" '
     hide();
 '
 
+if "$COPYQ_TESTS_EXECUTABLE" info | grep -E '^GNOME extension: available and working$'; then
+    echo "✅ PASSED: copyq info reports a working GNOME extension"
+else
+    echo "❌ FAILED: copyq info did not report a working GNOME extension"
+    exit 1
+fi
+
 set_clipboard() {
     clipboard_type=$1
     text=$2
