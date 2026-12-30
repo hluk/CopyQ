@@ -13,6 +13,7 @@
 #include "tests_elidetext.h"
 #include "tests_clipboarddata.h"
 #include "tests_clipboarddataguard.h"
+#include "tests_itemfilecleanup.h"
 #include "tests_portalshortcuts.h"
 #include "tests_windowshortcut.h"
 
@@ -856,6 +857,7 @@ private:
     IMPL_TEST_GROUP(ElideText)
     IMPL_TEST_GROUP(ItemEncrypted)
     IMPL_TEST_GROUP(ItemFakeVim)
+    IMPL_TEST_GROUP(ItemFileCleanup)
     IMPL_TEST_GROUP(ItemImage)
     IMPL_TEST_GROUP(ItemPinned)
     IMPL_TEST_GROUP(ItemSync)

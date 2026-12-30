@@ -729,7 +729,8 @@ bool itemDataFiles(QIODevice *file, QStringList *files, const Encryption::Encryp
             if ( !readOrError(&out, &encryptedSize, "Failed to read encrypted size") )
                 return false;
             QByteArray encryptedBytes;
-            if ( !readOrError(&out, &encryptedBytes, "Failed to read encrypted data") )
+            if ( !readOrError(&out, &encryptedBytes, "Failed to read encrypted data")
+                    || encryptedSize != encryptedBytes.size() )
                 return false;
 
             if ( !encryptionKey || !encryptionKey->isValid() ) {
@@ -750,52 +751,46 @@ bool itemDataFiles(QIODevice *file, QStringList *files, const Encryption::Encryp
             decryptedStream.setVersion(dataStreamVersionForV3);
 
             qint32 size;
-            if ( !readOrError(&decryptedStream, &size, "Failed to read size (v3)") )
-                continue;
+            if ( !readOrError(&decryptedStream, &size, "Failed to read size (v3)") || size < 0 )
+                return false;
 
             for (qint32 j = 0; j < size; ++j) {
                 QString mime = decompressMime(&decryptedStream);
                 if ( decryptedStream.status() != QDataStream::Ok )
-                    continue;
+                    return false;
 
                 const bool hasDataFile = mime.startsWith(mimeFilePrefix);
 
                 bool compress;
                 if ( !readOrError(&decryptedStream, &compress, "Failed to read compression flag (v3)") )
-                    continue;
+                    return false;
 
                 if (hasDataFile) {
                     // For encrypted data files, we need to deserialize the DataFile object
                     DataFile dataFile;
                     decryptedStream >> dataFile;
-                    if (decryptedStream.status() == QDataStream::Ok && !dataFile.path().isEmpty()) {
-                        files->append(dataFile.path());
-                    }
+                    if (decryptedStream.status() != QDataStream::Ok || dataFile.pathUtf8().isEmpty())
+                        return false;
+                    files->append(dataFile.path());
                 } else {
                     // Skip non-file data
                     QByteArray tmpBytes;
                     if ( !readOrError(&decryptedStream, &tmpBytes, "Failed to read item data (v3)") )
-                        continue;
+                        return false;
                 }
             }
             continue;
 #else
-            // Cannot handle encrypted data without QCA - skip
-            qint32 encryptedSize;
-            if ( !readOrError(&out, &encryptedSize, "Failed to read encrypted size") )
-                return false;
-            QByteArray encryptedBytes;
-            if ( !readOrError(&out, &encryptedBytes, "Failed to read encrypted data") )
-                return false;
-            continue;
+            // Without QCA we cannot tell which files are still in use.
+            return false;
 #endif
         }
 
         if (version != -2)
-            return true;
+            return version >= 0; // Legacy and plugin formats have no external references.
 
         qint32 size;
-        if ( !readOrError(&out, &size, "Failed to read size (v2)") )
+        if ( !readOrError(&out, &size, "Failed to read size (v2)") || size < 0 )
             return false;
 
         QByteArray tmpBytes;
@@ -814,6 +809,8 @@ bool itemDataFiles(QIODevice *file, QStringList *files, const Encryption::Encryp
                 return false;
 
             if (hasDataFile) {
+                if (tmpBytes.isEmpty())
+                    return false;
                 const auto path = QString::fromUtf8(tmpBytes);
                 files->append(path);
             }

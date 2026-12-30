@@ -16,10 +16,13 @@
 #include <QPointer>
 #include <QTimer>
 
+#include <memory>
+
 class Action;
 class ActionHandler;
 class AppConfig;
 class ItemFactory;
+class ItemFileCleanup;
 class MainWindow;
 class NotificationDaemon;
 class ScriptableProxy;
@@ -125,7 +128,7 @@ private:
     void sendActionData(int actionId, const QByteArray &bytes);
     void stopAction(int actionId);
 
-    void cleanDataFiles();
+    void cleanDataFilesBatch();
 
     void setPreventScreenCapture(bool prevent);
 
@@ -151,6 +154,7 @@ private:
     QTimer m_timerClearUnsentActionData;
     QSet<int> m_pendingStopActionIds;
     QTimer m_timerCleanItemFiles;
+    std::unique_ptr<ItemFileCleanup> m_itemFileCleanup;
 
     struct ClientData {
         ClientData() = default;

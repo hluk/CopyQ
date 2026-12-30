@@ -11,13 +11,19 @@
 #include <QAbstractItemModel>
 #include <QCoreApplication>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QSaveFile>
-#include <QSet>
+#include <QScopedValueRollback>
 
 namespace {
+
+// Reads and writes run on the server thread. A timer can resume a scan
+// between saves, or while a plugin running a nested event loop is saving.
+quint64 storeRevision = 0;
+bool storeBusy = false;
 
 /// @return File name for data file with items.
 QString itemFileName(const QString &id)
@@ -85,10 +91,29 @@ bool itemDataFiles(const QString &tabName, QStringList *files, const Encryption:
     return itemDataFiles(&tabFile, files, encryptionKey);
 }
 
-void cleanDataDir(QDir *dir)
+constexpr auto subdirs = QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks;
+
+// The store has three directory levels. A retained file also keeps all
+// its parents, so the common case needs no second scan for empty directories.
+bool removeUnusedData(const QString &path, int levels, const QSet<QString> &referenced)
 {
-    if ( dir->isEmpty() )
-        QDir().rmdir( dir->absolutePath() );
+    const auto entries = QDir(path).entryInfoList(levels ? subdirs : QDir::Files, QDir::Unsorted);
+    bool empty = true;
+    for (const auto &entry : entries) {
+        const auto child = entry.absoluteFilePath();
+        if (levels > 0) {
+            if (!removeUnusedData(child, levels - 1, referenced))
+                empty = false;
+        } else if (referenced.contains(child)) {
+            empty = false;
+        } else {
+            COPYQ_LOG( QStringLiteral("Cleaning: %1").arg(child) );
+            if (!QFile::remove(child))
+                empty = false;
+        }
+    }
+    // rmdir also refuses to delete a directory containing unlisted entries.
+    return empty && QDir().rmdir(path);
 }
 
 bool migrateFiles(const QString &oldDir, const QString &newDir, const QStringList &patterns,
@@ -142,6 +167,9 @@ bool migrateFiles(const QString &oldDir, const QString &newDir, const QStringLis
 
 ItemSaverPtr loadItems(const QString &tabName, QAbstractItemModel &model, ItemFactory *itemFactory, int maxItems)
 {
+    // A loader can repair a damaged tab in place.
+    ++storeRevision;
+    const QScopedValueRollback<bool> busy(storeBusy, true);
     const QString tabFileName = itemFileName(tabName);
     if ( !QFile::exists(tabFileName) )
         return createTab(tabName, model, itemFactory, maxItems);
@@ -161,6 +189,8 @@ ItemSaverPtr loadItems(const QString &tabName, QAbstractItemModel &model, ItemFa
 
 bool saveItems(const QString &tabName, const QAbstractItemModel &model, const ItemSaverPtr &saver)
 {
+    ++storeRevision;
+    const QScopedValueRollback<bool> busy(storeBusy, true);
     const QString tabFileName = itemFileName(tabName);
 
     if ( !QFileInfo(itemDataPath()).dir().mkpath(QStringLiteral(".")) )
@@ -201,12 +231,14 @@ bool saveItems(const QString &tabName, const QAbstractItemModel &model, const It
 
 void removeItems(const QString &tabName)
 {
+    ++storeRevision;
     const QString tabFileName = itemFileName(tabName);
     QFile::remove(tabFileName);
 }
 
 bool moveItems(const QString &oldId, const QString &newId)
 {
+    ++storeRevision;
     const QString oldFileName = itemFileName(oldId);
     const QString newFileName = itemFileName(newId);
 
@@ -232,10 +264,12 @@ bool moveItems(const QString &oldId, const QString &newId)
     return false;
 }
 
-void cleanDataFiles(const QStringList &tabNames, const Encryption::EncryptionKey *encryptionKey)
+ItemFileCleanup::ItemFileCleanup(const QStringList &tabNames, const Encryption::EncryptionKey *encryptionKey)
+    : m_tabs(tabNames)
+    , m_root(itemDataPath())
+    , m_revision(storeRevision)
 {
-    QDir dir(itemDataPath());
-    if ( !dir.exists() )
+    if (storeBusy || m_root.isEmpty() || !QDir(m_root).exists())
         return;
 
     QStringList files;
@@ -247,26 +281,32 @@ void cleanDataFiles(const QStringList &tabNames, const Encryption::EncryptionKey
         }
     }
 
-    const QSet<QString> fileSet(files.constBegin(), files.constEnd());
-    for ( const auto &i1 : dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot) ) {
-        QDir d1(i1.absoluteFilePath());
-        for ( const auto &i2 : d1.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot) ) {
-            QDir d2(i2.absoluteFilePath());
-            for ( const auto &i3 : d2.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot) ) {
-                QDir d3(i3.absoluteFilePath());
-                for ( const auto &f : d3.entryInfoList(QDir::Files) ) {
-                    const QString path = f.absoluteFilePath();
-                    if ( !fileSet.contains(path) ) {
-                        COPYQ_LOG( QStringLiteral("Cleaning: %1").arg(path) );
-                        QFile::remove(path);
-                    }
-                }
-                cleanDataDir(&d3);
-            }
-            cleanDataDir(&d2);
-        }
-        cleanDataDir(&d1);
+    m_referenced = QSet<QString>(files.constBegin(), files.constEnd());
+    m_dirs = std::make_unique<QDirIterator>(m_root, subdirs);
+}
+
+ItemFileCleanup::~ItemFileCleanup() = default;
+
+ItemFileCleanup::Result ItemFileCleanup::run(const QStringList &tabNames, QDeadlineTimer deadline)
+{
+    // A newly saved item may now reference a previously orphaned file.
+    if (storeBusy || storeRevision != m_revision || m_tabs != tabNames || m_root != itemDataPath()) {
+        m_dirs.reset();
+        return Result::Invalidated;
     }
+    while (m_dirs && m_dirs->hasNext()) {
+        removeUnusedData(m_dirs->next(), 2, m_referenced);
+        if (deadline.hasExpired())
+            return Result::Pending;
+    }
+    return Result::Finished;
+}
+
+void cleanDataFiles(const QStringList &tabNames, const Encryption::EncryptionKey *encryptionKey)
+{
+    // Shutdown and re-encryption must finish without another event loop turn.
+    ItemFileCleanup cleanup(tabNames, encryptionKey);
+    cleanup.run(tabNames, QDeadlineTimer::Forever);
 }
 
 void migrateDataFiles()

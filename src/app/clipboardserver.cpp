@@ -56,6 +56,9 @@ class QxtGlobalShortcut final {};
 
 namespace {
 
+constexpr int cleanupDelayMs = 120000;
+constexpr int cleanupBatchMs = 5;
+
 uint monitorCommandStateHash(const QVector<Command> &commands)
 {
     uint seed = 0;
@@ -236,7 +239,7 @@ ClipboardServer::ClipboardServer(QApplication *app, const QString &sessionName)
         m_actionDataToSend.clear();
     });
 
-    initSingleShotTimer(&m_timerCleanItemFiles, 120000, this, &ClipboardServer::cleanDataFiles);
+    initSingleShotTimer(&m_timerCleanItemFiles, cleanupDelayMs, this, &ClipboardServer::cleanDataFilesBatch);
 
     initSingleShotTimer(&m_updateThemeTimer, 1000, this, [this](){
         AppConfig appConfig;
@@ -366,6 +369,8 @@ void ClipboardServer::onAboutToQuit()
     if (m_exitting)
         return;
     m_exitting = true;
+    m_timerCleanItemFiles.stop();
+    m_itemFileCleanup.reset();
 
     if (m_wnd->isScriptOverridden(ScriptOverrides::OnExit))
         callback(QStringLiteral("onExit"));
@@ -378,7 +383,7 @@ void ClipboardServer::onAboutToQuit()
     terminateClients(5000);
 
     m_wnd->saveTabs();
-    cleanDataFiles();
+    ::cleanDataFiles(m_wnd->tabs(), &m_sharedData->encryptionKey);
 }
 
 void ClipboardServer::onCommitData(QSessionManager &sessionManager)
@@ -566,10 +571,27 @@ void ClipboardServer::stopAction(int actionId)
     }
 }
 
-void ClipboardServer::cleanDataFiles()
+void ClipboardServer::cleanDataFilesBatch()
 {
-    COPYQ_LOG("Cleaning unused item files");
-    ::cleanDataFiles( m_wnd->tabs(), &m_sharedData->encryptionKey );
+    if (m_exitting || !m_saveOnDeactivate)
+        return;
+
+    const auto tabs = m_wnd->tabs();
+    if (!m_itemFileCleanup) {
+        COPYQ_LOG("Cleaning unused item files");
+        m_itemFileCleanup = std::make_unique<ItemFileCleanup>(tabs, &m_sharedData->encryptionKey);
+    }
+
+    const QDeadlineTimer deadline(cleanupBatchMs, Qt::PreciseTimer);
+    const auto result = m_itemFileCleanup->run(tabs, deadline);
+    if (result == ItemFileCleanup::Result::Pending) {
+        // Let hotkeys, clipboard notifications and painting run between batches.
+        m_timerCleanItemFiles.start(0);
+    } else {
+        m_itemFileCleanup.reset();
+        if (result == ItemFileCleanup::Result::Invalidated)
+            m_timerCleanItemFiles.start(cleanupDelayMs);
+    }
 }
 
 void ClipboardServer::setPreventScreenCapture(bool prevent)
@@ -792,12 +814,14 @@ bool ClipboardServer::eventFilter(QObject *object, QEvent *ev)
         if (editor)
             setTabWidth(editor, m_textTabSize);
     } else if ( type == QEvent::ApplicationStateChange && m_saveOnDeactivate ) {
+        m_timerCleanItemFiles.stop();
+        m_itemFileCleanup.reset();
         const auto stateChangeEvent = static_cast<QApplicationStateChangeEvent*>(ev);
         const auto state = stateChangeEvent->applicationState();
         if (state != Qt::ApplicationActive) {
             COPYQ_LOG( QStringLiteral("Saving items on application state change (%1)").arg(state) );
             m_wnd->saveTabs();
-            m_timerCleanItemFiles.start();
+            m_timerCleanItemFiles.start(cleanupDelayMs);
         }
     } else if (type == QEvent::ThemeChange) {
         if ( !m_updateThemeTimer.isActive() )
@@ -872,6 +896,10 @@ void ClipboardServer::loadSettings(AppConfig *appConfig)
 
     m_textTabSize = appConfig->option<Config::text_tab_width>();
     m_saveOnDeactivate = appConfig->option<Config::save_on_app_deactivated>();
+    if (!m_saveOnDeactivate) {
+        m_timerCleanItemFiles.stop();
+        m_itemFileCleanup.reset();
+    }
 
     if ( platformNativeInterface()->canPreventScreenCapture() )
         setPreventScreenCapture(appConfig->option<Config::prevent_screen_capture>());
