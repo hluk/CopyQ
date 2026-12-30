@@ -10,15 +10,19 @@
 #include "common/clientsocket.h"
 #include "gui/clipboardbrowsershared.h"
 
+#include <QKeyCombination>
 #include <QSet>
 #include <QMap>
 #include <QPointer>
 #include <QTimer>
 
+#include <memory>
+
 class Action;
 class ActionHandler;
 class AppConfig;
 class ItemFactory;
+class ItemFileCleanup;
 class MainWindow;
 class NotificationDaemon;
 class ScriptableProxy;
@@ -124,7 +128,7 @@ private:
     void sendActionData(int actionId, const QByteArray &bytes);
     void stopAction(int actionId);
 
-    void cleanDataFiles();
+    void cleanDataFilesBatch();
 
     void setPreventScreenCapture(bool prevent);
 
@@ -136,6 +140,7 @@ private:
     bool m_ignoreNewConnections = false;
     QMap<QxtGlobalShortcut*, Command> m_shortcutActions;
     QTimer m_ignoreKeysTimer;
+    QKeyCombination m_toggleShortcut;
     QTimer m_updateThemeTimer;
     uint m_monitorCommandsStateHash = 0;
     int m_textTabSize = 8;
@@ -149,6 +154,7 @@ private:
     QTimer m_timerClearUnsentActionData;
     QSet<int> m_pendingStopActionIds;
     QTimer m_timerCleanItemFiles;
+    std::unique_ptr<ItemFileCleanup> m_itemFileCleanup;
 
     struct ClientData {
         ClientData() = default;

@@ -54,7 +54,7 @@ void ActionTableModel::setMaxRowCount(uint rows)
 int ActionTableModel::actionAboutToStart(Action *action)
 {
     ActionData actionData;
-    actionData.id = m_actions.empty() ? 1 : m_actions[m_actions.size() - 1].id + 1;
+    actionData.id = m_actions.empty() ? 1 : m_actions.back().id + 1;
     actionData.name = action->name();
     if ( actionData.name.isEmpty() )
         actionData.name = action->commandLine();
@@ -103,7 +103,7 @@ void ActionTableModel::actionFinished(Action *action)
 void ActionTableModel::actionFinished(const QString &name)
 {
     ActionData actionData;
-    actionData.id = m_actions.empty() ? 1 : m_actions.end()->id + 1;
+    actionData.id = m_actions.empty() ? 1 : m_actions.back().id + 1;
     actionData.name = name;
     actionData.started = QDateTime::currentDateTime();
     actionData.finished = 0;

@@ -65,6 +65,7 @@
 #endif
 
 #include <QAction>
+#include <QClipboard>
 #include <QCloseEvent>
 #include <QDesktopServices>
 #include <QFile>
@@ -1944,10 +1945,10 @@ bool MainWindow::abortAction(int &actionId, int waitMs, int terminateAfterMs, in
     // Send CommandStop for clean exit.
     emit stopAction(oldActionId);
 
-    if (Action *action = m_sharedData->actions->findAction(oldActionId)) {
+    if (QPointer<Action> action = m_sharedData->actions->findAction(oldActionId)) {
         if (waitMs > 0)
             action->waitForFinished(waitMs);
-        if (action->isRunning()) {
+        if (action && action->isRunning()) {
             if (terminateAfterMs >= 0)
                 QTimer::singleShot(terminateAfterMs, action, &Action::requestTerminate);
             if (killAfterMs >= 0)
@@ -3809,12 +3810,31 @@ void MainWindow::setClipboard(const QVariantMap &data, ClipboardMode mode)
         ? m_provideClipboardActionId
         : m_provideSelectionActionId;
 
+    // Qt flushes delayed image formats on Windows if the provider still
+    // owns the clipboard when it exits. Transfer ownership first only if
+    // the current owner is the provider we are about to stop.
+    bool published = false;
+    if (mode == ClipboardMode::Clipboard && actionId != -1) {
+        const auto owner = m_clipboard->imageOwnerPid();
+        const auto *provider = owner ? m_sharedData->actions->findAction(actionId) : nullptr;
+        if (provider && provider->processIds().contains(owner)) {
+            const auto previousId = actionId;
+            m_clipboard->setData(mode, data);
+            if (actionId != previousId)
+                return;
+            published = QGuiApplication::clipboard()->ownsClipboard();
+        }
+    }
+
     // Abort the previous provider. Returns false if a re-entrant
     // setClipboard() already handled this mode during the wait.
     if (!abortAction(actionId, 1000))
         return;
 
-    m_clipboard->setData(mode, data);
+    if (!published)
+        m_clipboard->setData(mode, data);
+    else if (!QGuiApplication::clipboard()->ownsClipboard())
+        return; // Another application has already supplied newer data.
 
     auto act = new Action();
     act->setData(data);

@@ -9,6 +9,8 @@
 #include "common/sleeptimer.h"
 #include "common/version.h"
 
+#include <QBuffer>
+#include <QImage>
 #include <QProcess>
 
 #include <algorithm>
@@ -1060,6 +1062,35 @@ void CoreTests::clipboardUriList()
     const QByteArray uri = "https://test1.example.com";
     TEST( m_test->setClipboard(uri, mimeUriList) );
     WAIT_ON_OUTPUT("clipboard(mimeUriList)", uri);
+}
+
+void CoreTests::replaceClipboardImage()
+{
+    SKIP_ON_ENV("COPYQ_TESTS_SKIP_PNG");
+    for (const auto color : {Qt::red, Qt::blue}) {
+        QImage image(64, 64, QImage::Format_RGB32);
+        image.fill(color);
+        QBuffer png;
+        QVERIFY(png.open(QIODevice::WriteOnly));
+        QVERIFY(image.save(&png, "PNG"));
+        const auto label = color == Qt::red ? QStringLiteral("red") : QStringLiteral("blue");
+        const auto script = QStringLiteral(
+            "write(0, [{'image/png': fromBase64('%1'), 'text/plain': '%2'}]); select(0)")
+                .arg(QString::fromLatin1(png.data().toBase64()), label);
+        RUN(script, "");
+        WAIT_ON_OUTPUT("clipboard", label);
+        // The test runner removes carriage returns from standard output.
+        QByteArray base64;
+        QCOMPARE(run(Args("clipboard('image/png').toBase64()"), &base64), 0);
+        const auto actual = QImage::fromData(QByteArray::fromBase64(base64));
+        QCOMPARE(actual.size(), image.size());
+        QCOMPARE(actual.pixelColor(0, 0), QColor(color));
+    }
+
+    RUN("add" << "after image", "");
+    RUN("select" << "0", "");
+    WAIT_FOR_CLIPBOARD("after image");
+    WAIT_ON_OUTPUT("clipboard('image/png').length", "0\n");
 }
 
 void CoreTests::singleClipboardProvider()

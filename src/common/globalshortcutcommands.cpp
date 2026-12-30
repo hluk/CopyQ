@@ -56,12 +56,33 @@ Command createGlobalShortcut(const QString &name, const QString &script, IconId 
     return c;
 }
 
+constexpr auto toggleWindowId = "copyq_global_toggle";
+
+Command toggleWindowShortcut()
+{
+    return createGlobalShortcut(AddCommandDialog::tr("Show/hide main window"),
+                                "toggle()", IconRectangleList, toggleWindowId);
+}
+
 } // namespace
+
+bool isDefaultToggleShortcut(const Command &command)
+{
+    if (command.internalId != QLatin1String(toggleWindowId))
+        return false;
+
+    // Only the icon and key bindings can vary without changing the action.
+    auto expected = toggleWindowShortcut();
+    expected.icon = command.icon;
+    expected.shortcuts = command.shortcuts;
+    expected.globalShortcuts = command.globalShortcuts;
+    return command == expected;
+}
 
 QVector<Command> globalShortcutCommands()
 {
     return {
-        createGlobalShortcut( AddCommandDialog::tr("Show/hide main window"), "toggle()", IconRectangleList, "copyq_global_toggle"),
+        toggleWindowShortcut(),
         createGlobalShortcut( AddCommandDialog::tr("Show the tray menu"), "menu()", IconInbox, "copyq_global_menu"),
         createGlobalShortcut( AddCommandDialog::tr("Show main window under mouse cursor"), "visible() ? hide() : showAt()", IconRectangleList, "copyq_global_show_under_mouse"),
         createGlobalShortcut( AddCommandDialog::tr("Edit clipboard"), "edit(-1)", IconPenToSquare, "copyq_global_edit_clipboard"),

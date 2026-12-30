@@ -476,8 +476,12 @@ void ClipboardBrowser::connectModelAndDelegate()
     connect( &d, &ItemDelegate::itemWidgetCreated,
              this, &ClipboardBrowser::itemWidgetCreated );
 
-    connect( &d, &ItemDelegate::sizeHintChanged,
-             this, [this](){ m_timerPreload.start(); } );
+    // Creating a page of widgets changes many row sizes at once. Queue a
+    // single layout instead of a full view layout per sizeHintChanged().
+    connect( &d, &ItemDelegate::itemSizeChanged, this, [this]() {
+        scheduleDelayedItemsLayout();
+        m_timerPreload.start();
+    } );
 }
 
 void ClipboardBrowser::updateItemMaximumSize()

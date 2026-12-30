@@ -11,8 +11,14 @@
 #include "itemsynctests.h"
 #include "itemtagstests.h"
 #include "tests_elidetext.h"
+#include "tests_clipboarddata.h"
 #include "tests_clipboarddataguard.h"
+#include "tests_itemfilecleanup.h"
 #include "tests_portalshortcuts.h"
+#ifdef Q_OS_WIN
+#include "tests_previewfont.h"
+#endif
+#include "tests_windowshortcut.h"
 
 #include "app/app.h"
 #include "common/client_server.h"
@@ -850,14 +856,20 @@ private:
 
     IMPL_TEST_GROUP(Core)
     IMPL_TEST_GROUP(ClipboardDataGuard)
+    IMPL_TEST_GROUP(ClipboardData)
     IMPL_TEST_GROUP(ElideText)
     IMPL_TEST_GROUP(ItemEncrypted)
     IMPL_TEST_GROUP(ItemFakeVim)
+    IMPL_TEST_GROUP(ItemFileCleanup)
     IMPL_TEST_GROUP(ItemImage)
     IMPL_TEST_GROUP(ItemPinned)
     IMPL_TEST_GROUP(ItemSync)
     IMPL_TEST_GROUP(ItemTags)
     IMPL_TEST_GROUP(PortalShortcuts)
+#ifdef Q_OS_WIN
+    IMPL_TEST_GROUP(PreviewFont)
+#endif
+    IMPL_TEST_GROUP(WindowShortcut)
 };
 
 int main(int argc, char **argv)

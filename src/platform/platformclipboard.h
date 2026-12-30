@@ -75,6 +75,10 @@ public:
 
     virtual void setClipboardOwner(const QString &owner) = 0;
 
+    // On Windows an exiting image provider can spend seconds rendering
+    // the old formats. Other backends keep their usual stop-first order.
+    virtual qint64 imageOwnerPid() const { return 0; }
+
 protected:
     virtual void startMonitoringBackend(const QStringList &formats, ClipboardModeMask modes) = 0;
     virtual void stopMonitoringBackend() = 0;

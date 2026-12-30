@@ -10,6 +10,7 @@ class WinPlatformClipboard final : public DummyClipboard
 {
 public:
     bool isHidden(const QMimeData &data) const override;
+    qint64 imageOwnerPid() const override;
 
 protected:
     void startMonitoringBackend(const QStringList &, ClipboardModeMask) override;

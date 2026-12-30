@@ -343,6 +343,7 @@ private slots:
 
     void currentClipboardOwner();
     void singleClipboardProvider();
+    void replaceClipboardImage();
 
     void saveLargeItem();
 

@@ -246,7 +246,7 @@ void ItemDelegate::updateItemSize(const QModelIndex &index, QSize itemWidgetSize
             newSize.setHeight(oldSize.height());
     }
     m_items[row].size = newSize;
-    emit sizeHintChanged(index);
+    emit itemSizeChanged();
 }
 
 ItemEditorWidget *ItemDelegate::createCustomEditor(
