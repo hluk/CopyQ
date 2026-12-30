@@ -29,7 +29,9 @@
 using Encoding = std::optional<QStringConverter::Encoding>;
 
 #include <algorithm>
+#include <iterator>
 #include <memory>
+#include <utility>
 
 namespace {
 
@@ -101,14 +103,6 @@ bool setImageData(
 
     mimeData->setImageData(image);
     return true;
-}
-
-bool setImageData(
-    const QVariantMap &data, const QString &mime, const char *imageFormat, const std::unique_ptr<QMimeData> &mimeData)
-{
-    QByteArray imageData = data.value(mime).toByteArray();
-    return !imageData.isEmpty()
-        && setImageData(imageData, imageFormat, mimeData);
 }
 
 Encoding encodingForName(const char *name)
@@ -274,21 +268,42 @@ QMimeData* createMimeData(const QVariantMap &data)
 {
     std::unique_ptr<QMimeData> newClipboardData(new MimeData);
 
-    bool hasImage =
-        setImageData(data, QStringLiteral("image/png"), "png", newClipboardData)
-        || setImageData(data, QStringLiteral("image/bmp"), "bmp", newClipboardData)
-        || setImageData(data, QStringLiteral("application/x-qt-image"), nullptr, newClipboardData)
-    ;
+    // Converting a file-backed value can read and decrypt the whole image.
+    // Keep the bytes for setData() so that image priority and MIME order are independent.
+    struct ImageFormat {
+        QVariantMap::const_iterator it;
+        const char *format;
+        QByteArray bytes;
+    };
+    ImageFormat images[] = {
+        {data.constFind(QStringLiteral("image/png")), "png", {}},
+        {data.constFind(QStringLiteral("image/bmp")), "bmp", {}},
+        {data.constFind(QStringLiteral("application/x-qt-image")), nullptr, {}}
+    };
+    bool hasImage = false;
+    auto untried = std::begin(images);
+    while ( !hasImage && untried != std::end(images) ) {
+        auto &image = *untried++;
+        if ( image.it == data.constEnd() )
+            continue;
+
+        image.bytes = image.it.value().toByteArray();
+        if ( !image.bytes.isEmpty() )
+            hasImage = setImageData(image.bytes, image.format, newClipboardData);
+    }
 
     for (auto it = data.constBegin(); it != data.constEnd(); ++it) {
         if ( it.key() == mimeClipboardMode )
             continue;
 
-        QByteArray bytes = it.value().toByteArray();
+        auto image = std::find_if(std::begin(images), untried,
+                                  [it](const ImageFormat &format) { return format.it == it; });
+        QByteArray bytes = image == untried
+                ? it.value().toByteArray() : std::move(image->bytes);
 
         newClipboardData->setData( it.key(), bytes );
 
-        if (!hasImage) {
+        if ( !hasImage && image == untried ) {
             const QString imageFormat = getImageFormatFromMime(it.key());
             if ( !imageFormat.isEmpty()
                 && setImageData(bytes, imageFormat.toUtf8().constData(), newClipboardData) )
