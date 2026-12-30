@@ -10,6 +10,7 @@
 #include "common/clientsocket.h"
 #include "gui/clipboardbrowsershared.h"
 
+#include <QKeyCombination>
 #include <QSet>
 #include <QMap>
 #include <QPointer>
@@ -136,6 +137,7 @@ private:
     bool m_ignoreNewConnections = false;
     QMap<QxtGlobalShortcut*, Command> m_shortcutActions;
     QTimer m_ignoreKeysTimer;
+    QKeyCombination m_toggleShortcut;
     QTimer m_updateThemeTimer;
     uint m_monitorCommandsStateHash = 0;
     int m_textTabSize = 8;

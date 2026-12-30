@@ -14,6 +14,7 @@
 #include "tests_clipboarddata.h"
 #include "tests_clipboarddataguard.h"
 #include "tests_portalshortcuts.h"
+#include "tests_windowshortcut.h"
 
 #include "app/app.h"
 #include "common/client_server.h"
@@ -860,6 +861,7 @@ private:
     IMPL_TEST_GROUP(ItemSync)
     IMPL_TEST_GROUP(ItemTags)
     IMPL_TEST_GROUP(PortalShortcuts)
+    IMPL_TEST_GROUP(WindowShortcut)
 };
 
 int main(int argc, char **argv)

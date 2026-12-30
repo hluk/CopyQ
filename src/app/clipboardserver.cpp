@@ -8,6 +8,7 @@
 #include "common/client_server.h"
 #include "common/commandstatus.h"
 #include "common/config.h"
+#include "common/globalshortcutcommands.h"
 #include "common/log.h"
 #include "common/mimetypes.h"
 #include "common/shortcuts.h"
@@ -39,6 +40,7 @@
 #include <QPixmapCache>
 #include <QPushButton>
 #include <QSessionManager>
+#include <QShortcutEvent>
 #include <QStyleFactory>
 #include <QTimer>
 #include <QTextEdit>
@@ -117,6 +119,16 @@ void setPreventScreenCapture(QWindow *window, bool prevent)
 
     if (platformNativeInterface()->setPreventScreenCapture(window->winId(), prevent))
         window->setProperty(screenCapturePreventedProperty, prevent);
+}
+
+bool isShortcutKey(const QEvent *event, QKeyCombination shortcut)
+{
+    if (event->type() == QEvent::Shortcut) {
+        const auto &keys = static_cast<const QShortcutEvent *>(event)->key();
+        return !keys.isEmpty() && keys[0] == shortcut;
+    }
+
+    return static_cast<const QKeyEvent *>(event)->keyCombination() == shortcut;
 }
 
 } // namespace
@@ -735,7 +747,10 @@ bool ClipboardServer::eventFilter(QObject *object, QEvent *ev)
          || type == QEvent::Shortcut
          || type == QEvent::ShortcutOverride )
     {
-        if ( m_ignoreKeysTimer.isActive() ) {
+        // The local toggle can show the window well before the timer expires.
+        // Suppress the triggering chord but let the user start searching.
+        if ( m_ignoreKeysTimer.isActive()
+             && (m_toggleShortcut.key() == Qt::Key_unknown || isShortcutKey(ev, m_toggleShortcut)) ) {
             ev->accept();
             return true;
         }
@@ -912,13 +927,29 @@ void ClipboardServer::shortcutActivated(QxtGlobalShortcut *shortcut)
     Q_UNUSED(shortcut)
 #else
     m_ignoreKeysTimer.start();
+    m_toggleShortcut = {};
 
     const QMap<QxtGlobalShortcut*, Command>::const_iterator it =
             m_shortcutActions.constFind(shortcut);
     if ( it != m_shortcutActions.constEnd() ) {
-        const QString shortcutText = portableShortcutText(shortcut->shortcut());
+        const auto keys = shortcut->shortcut();
         const Command &command = it.value();
 
+        // The built-in toggle needs no client process or script engine.
+        // A script command can override toggle() or have other side effects.
+        if ( !keys.isEmpty() && isDefaultToggleShortcut(command) && m_wnd->scriptCommands().isEmpty() ) {
+            m_toggleShortcut = keys[0];
+            // Leave the native hotkey handler before changing focus.
+            QTimer::singleShot(0, m_wnd, [this, name = command.localizedName()]() {
+                if (!m_exitting) {
+                    m_wnd->toggleVisible();
+                    m_sharedData->actions->addFinishedAction(name);
+                }
+            });
+            return;
+        }
+
+        const QString shortcutText = portableShortcutText(keys);
         // If global shortcut for a menu command is triggered when the main window
         // is active, the command will be executed as if it has been trigger from
         // menu - i.e. with item selection and item data available.
