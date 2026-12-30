@@ -303,10 +303,9 @@ bool Action::waitForFinished(int msecs)
         t.start(msecs);
     }
 
-    const bool reentrant = !m_waitTimer.isNull();
+    const bool reentrant = m_waitingOnFinish;
     if (!reentrant) {
-        // The timer outlives the loop and clears the guarded pointer on return.
-        m_waitTimer = &t;
+        m_waitingOnFinish = true;
         QEventLoop loop;
         connect(this, &Action::actionFinished, &loop, &QEventLoop::quit);
         connect(this, &QObject::destroyed, &loop, &QEventLoop::quit);
@@ -329,6 +328,10 @@ bool Action::waitForFinished(int msecs)
                 break;
         }
     }
+
+    // The shutdown loop above can also dispatch events that re-enter this wait.
+    if (self && !reentrant)
+        m_waitingOnFinish = false;
 
     return !self || !isRunning();
 }

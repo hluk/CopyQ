@@ -3,13 +3,12 @@
 #pragma once
 
 
-#include <QPointer>
+#include <QObject>
 #include <QStringList>
 #include <QVariantMap>
 
 class QAction;
 class QProcess;
-class QTimer;
 
 /**
  * Execute external program and emits signals
@@ -122,7 +121,7 @@ private:
     QByteArray m_errorOutput;
     bool m_failed;
     bool m_readOutput = false;
-    QPointer<QTimer> m_waitTimer;
+    bool m_waitingOnFinish = false;
     int m_currentLine;
     QString m_name;
     QVariantMap m_data;

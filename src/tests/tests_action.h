@@ -12,6 +12,7 @@ public:
 
 private slots:
     void reentrantWaitTimesOut() const;
+    void reentrantWaitDuringShutdown() const;
     void reentrantWaitFinishesNormally() const;
     void unboundedReentrantWaitHandlesEvents() const;
     void timeoutAllowsAnotherWait() const;

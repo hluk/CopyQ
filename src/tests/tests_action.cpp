@@ -63,6 +63,44 @@ void ActionTests::reentrantWaitTimesOut() const
     QVERIFY(finished);
 }
 
+void ActionTests::reentrantWaitDuringShutdown() const
+{
+    int loopLevel = -1;
+    bool processedEvent = false;
+    bool nestedWaitProcessedEvents = true;
+    bool finished = false;
+
+    // Quit a worker's event loop without shutting down the test runner.
+    std::unique_ptr<QThread> thread(QThread::create([&] {
+        Action action;
+        startWaitingAction(&action);
+        const auto waitAgain = [&] {
+            loopLevel = QThread::currentThread()->loopLevel();
+            // Returning from a nested wait must not clear the outer guard either.
+            action.waitForFinished(0);
+            QTimer::singleShot(0, &action, [&] {
+                processedEvent = true;
+                action.requestKill();
+            });
+            action.waitForFinished(100);
+            nestedWaitProcessedEvents = processedEvent;
+        };
+        QTimer::singleShot(0, &action, [&action, waitAgain] {
+            QThread::currentThread()->quit();
+            // Run from the fallback loop after QEventLoop::exec() returns.
+            QTimer::singleShot(0, &action, waitAgain);
+        });
+        finished = action.waitForFinished(5000);
+    }));
+    thread->start();
+    thread->wait();
+
+    QCOMPARE(loopLevel, 0);
+    QVERIFY(!nestedWaitProcessedEvents);
+    QVERIFY(processedEvent);
+    QVERIFY(finished);
+}
+
 void ActionTests::reentrantWaitFinishesNormally() const
 {
     Action action;
