@@ -30,4 +30,5 @@ private:
     bool sendKeyPress(WORD modifier, WORD key, const AppConfig &config);
 
     HWND m_window;
+    bool m_raised = false;
 };
