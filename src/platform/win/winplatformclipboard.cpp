@@ -47,6 +47,15 @@ bool WinPlatformClipboard::isHidden(const QMimeData &data) const
             QStringLiteral("ExcludeClipboardContentFromMonitorProcessing"), QByteArrayLiteral("1"));
 }
 
+qint64 WinPlatformClipboard::imageOwnerPid() const
+{
+    const HWND owner = GetClipboardOwner();
+    DWORD pid = 0;
+    if (owner && IsClipboardFormatAvailable(CF_DIB) && GetWindowThreadProcessId(owner, &pid))
+        return pid;
+    return 0;
+}
+
 void WinPlatformClipboard::onChanged(int)
 {
     const DWORD newClipboardSequenceNumber = GetClipboardSequenceNumber();
