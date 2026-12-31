@@ -154,6 +154,7 @@ jobs:
             ${{ matrix.with_native_notifications && 'libkf6notifications-dev libkf6statusnotifieritem-dev' || '' }}
             ${{ matrix.with_kf6_wayland_clipboard && 'libkf6guiaddons-dev' || '' }}
             ${{ matrix.appimage && 'libfuse2t64' || '' }}
+            ${{ matrix.os == 'ubuntu-26.04' && 'qt6-svg-plugins' || '' }}
           RETRY_COUNT: "4"
           RETRY_INITIAL_DELAY_SECONDS: "10"
         run: |
