@@ -2,7 +2,11 @@
 
 #include "test_utils.h"
 #include "tests.h"
+#include <QBuffer>
+#include <QCryptographicHash>
+#include <QDir>
 #include <QFile>
+#include <QImage>
 #include <QRegularExpression>
 #include <QSettings>
 
@@ -129,6 +133,67 @@ void CoreTests::dragNDropItemOrder()
 
     DRAG("ClipboardBrowser", ITEM("ITEM1"), ITEM("ITEM3"));
     RUN("read(0,1,2,3)", "ITEM2\nITEM1\nITEM3\n");
+}
+
+void CoreTests::dragNDropImageToTabTree()
+{
+    SKIP_ON_ENV("COPYQ_TESTS_SKIP_DRAG_AND_DROP");
+    SKIP_ON_ENV("COPYQ_TESTS_SKIP_PNG");
+
+    // Use image that is too big to be cloned from drag'n'drop data and that is
+    // stored in a separate data file.
+    QImage image({5000, 8}, QImage::Format_RGB32);
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x)
+            image.setPixel( x, y, qRgb(x % 251, x % 241, (x * y) % 239) );
+    }
+    QByteArray png;
+    QBuffer buffer(&png);
+    QVERIFY(buffer.open(QBuffer::WriteOnly));
+    QVERIFY(image.save(&buffer, "PNG"));
+
+    // Ignore files left by other processes.
+    const QDir tempDir(QDir::tempPath());
+    const QStringList nameFilter(QStringLiteral("CopyQ.*.png"));
+    const QStringList oldFiles = tempDir.entryList(nameFilter, QDir::Files);
+    const auto newFiles = [&]() {
+        QStringList files = QDir(tempDir.path()).entryList(nameFilter, QDir::Files);
+        for (const QString &file : oldFiles)
+            files.removeAll(file);
+        return files;
+    };
+
+    RUN("config" << "show_simple_items" << "true", "true\n");
+    RUN("config" << "tab_tree" << "true", "true\n");
+    RUN("config('tabs', ['TAB1','TAB2'])", "TAB1\nTAB2\n");
+    RUN_WITH_INPUT("tab" << "TAB2" << "write" << "image/png" << "-", png, "");
+    // Reload the image from the data file.
+    RUN("unload" << "TAB2", "TAB2\n");
+    RUN("setCurrentTab('TAB2')", "");
+    WAIT_ON_OUTPUT("tab" << "TAB2" << "size", "1\n");
+
+    KEYS("mouse|PRESS|item");
+    KEYS("mouse|DRAG|item");
+    KEYS("isDraggingFrom|ClipboardBrowser");
+
+    // The file must be available to the target application.
+    const QStringList files = newFiles();
+    QCOMPARE(files.size(), 1);
+    QCOMPARE(QImage(tempDir.filePath(files[0])).size(), image.size());
+
+    // The item list can be unloaded before the target application reads the file.
+    KEYS("mouse|RELEASE|" TAB("TAB1"));
+    WAIT_ON_OUTPUT("tab" << "TAB1" << "size", "1\n");
+    RUN("forceUnload" << "TAB2", "");
+    QCOMPARE(newFiles(), files);
+
+    // The item must be the same, without link to the temporary file.
+    RUN("tab" << "TAB1" << "sha256sum(read('image/png', 0))",
+        QCryptographicHash::hash(png, QCryptographicHash::Sha256).toHex() + "\n");
+    RUN("tab" << "TAB1" << "read('text/uri-list', 0).length", "0\n");
+
+    TEST( m_test->stopServer() );
+    QCOMPARE(newFiles(), QStringList());
 }
 
 void CoreTests::dragNDropItemToTabTree()

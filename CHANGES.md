@@ -24,6 +24,13 @@
   is no longer moved to the beginning of the next field (the match expression)
   after saving the configuration (#3853).
 
+- Images larger than 4096 pixels are no longer lost when dragging a single item
+  to another tab. The new item contained only a link to a temporary file.
+
+- Temporary image files created when dragging image items to other
+  applications are now removed a few minutes after the drop or when the app
+  exits. Previously, the files were left in the temporary directory.
+
 # 17.0.0
 
 ## Added
