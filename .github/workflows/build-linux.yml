@@ -44,7 +44,6 @@ env:
     libqt6waylandclient6
     qt6-wayland
     qt6-wayland-dev
-    qt6-wayland-dev-tools
 
     libqca-qt6-dev
     libqca-qt6-2
@@ -110,7 +109,7 @@ jobs:
             cmake_preset: Debug
             test_x11: true
 
-          # Pinned to ubuntu-26.04: KDE Neon repo below uses 'resolute' (26.04 codename).
+          # Pinned to ubuntu-26.04: dependency names below match this release.
           - os: ubuntu-26.04
             buildname: AppImage
             compiler: g++
@@ -140,28 +139,22 @@ jobs:
           key: ${{ github.job }}-${{ matrix.os }}
           create-symlink: true
 
-      - name: Set up KDE Neon repo for KF6 packages
-        if: matrix.with_native_notifications || matrix.with_kf6_wayland_clipboard
-        run: |
-          sudo gpg --dearmor -o /usr/share/keyrings/neon-archive-keyring.gpg \
-            utils/github/kde-neon-public.key
-          echo "deb [signed-by=/usr/share/keyrings/neon-archive-keyring.gpg] https://archive.neon.kde.org/stable resolute main" |
-            sudo tee /etc/apt/sources.list.d/neon.list
-
       - name: Install dependencies
         env:
           PACKAGES: >-
             ${{ matrix.compiler_package }}
             ${{ env.common_packages }}
             ${{ !matrix.custom_qt && env.qt6_packages || '' }}
+            ${{ !matrix.custom_qt && matrix.os == 'ubuntu-24.04' && 'qt6-wayland-dev-tools' || '' }}
             ${{ matrix.coverage && 'lcov' || '' }}
             ${{ matrix.test_wayland && env.test_wayland_packages || '' }}
             ${{ matrix.custom_qt && 'libssl-dev libsecret-1-dev pkg-config' || '' }}
             ${{ matrix.coverage && 'procps' || '' }}
             ${{ matrix.test_gnome && 'gnome-shell gnome-shell-common glib2.0-bin gjs' || '' }}
-            ${{ matrix.with_native_notifications && 'libkf6notifications-dev kf6-kstatusnotifieritem-dev' || '' }}
+            ${{ matrix.with_native_notifications && 'libkf6notifications-dev libkf6statusnotifieritem-dev' || '' }}
             ${{ matrix.with_kf6_wayland_clipboard && 'libkf6guiaddons-dev' || '' }}
             ${{ matrix.appimage && 'libfuse2t64' || '' }}
+            ${{ matrix.os == 'ubuntu-26.04' && 'qt6-svg-plugins' || '' }}
           RETRY_COUNT: "4"
           RETRY_INITIAL_DELAY_SECONDS: "10"
         run: |
