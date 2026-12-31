@@ -1328,22 +1328,26 @@ void ClipboardBrowser::filterBatch(int filterId, const QPersistentModelIndex &la
     // makes filtering quadratic, so do it a few times per second and at the end.
     constexpr int updateIntervalMs = 250;
     const bool finished = row >= length();
-    if ( finished || !m_filterUpdateTimer.isValid() || m_filterUpdateTimer.hasExpired(updateIntervalMs) ) {
-        for (const QPersistentModelIndex &ind : std::as_const(m_filterPendingShow)) {
-            if ( ind.isValid() )
-                setRowHidden(ind.row(), false);
-        }
-        m_filterPendingShow.clear();
-        d.updateAllRows();
-        preloadCurrentPage();
-        m_filterUpdateTimer.start();
-    }
+    if ( finished || !m_filterUpdateTimer.isValid() || m_filterUpdateTimer.hasExpired(updateIntervalMs) )
+        showPendingFilteredRows();
 
     if (finished)
         log("Filtering: Finished", LogDebug);
 
     const int percentCompleted = (row * 100) / length();
     emit filterProgressChanged(percentCompleted);
+}
+
+void ClipboardBrowser::showPendingFilteredRows()
+{
+    for (const QPersistentModelIndex &ind : std::as_const(m_filterPendingShow)) {
+        if ( ind.isValid() )
+            setRowHidden(ind.row(), false);
+    }
+    m_filterPendingShow.clear();
+    d.updateAllRows();
+    preloadCurrentPage();
+    m_filterUpdateTimer.start();
 }
 
 int ClipboardBrowser::currentRowFromSearch(const QString &search)

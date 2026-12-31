@@ -373,6 +373,7 @@ class ClipboardBrowser final : public QListView
         int currentRowFromSearch(const QString &search);
 
         void filterBatch(int filterId, const QPersistentModelIndex &lastIndex);
+        void showPendingFilteredRows();
 
         ItemSaverPtr m_itemSaver;
 
