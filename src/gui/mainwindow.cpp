@@ -542,7 +542,7 @@ QVariantMap exportSettings(const QStringList &tabs, bool exportConfiguration, bo
         const QSettings settings;
         const QLatin1String commandsPrefix("Commands/");
         for (const auto &key : settings.allKeys()) {
-            if ( !key.startsWith(commandsPrefix) ) {
+            if ( !key.startsWith(commandsPrefix) && key != QLatin1String(optionRaisedLimits) ) {
                 settingsMap[key] = serializableValue(settings, key);
             }
         }
@@ -1759,6 +1759,7 @@ ClipboardBrowserPlaceholder *MainWindow::createTab(const QString &name, TabNameM
         maxItemCount = m_sharedData->maxItems;
     else if (maxItemCount > Config::maxItems)
         maxItemCount = Config::maxItems;
+    maxItemCount = qMax(maxItemCount, tab.raisedLimit);
 
     placeholder->setMaxItemCount(maxItemCount);
 
@@ -2485,7 +2486,9 @@ bool MainWindow::importDataV2(QDataStream *in)
         return false;
     }
 
-    if ( !deserializeData(c->model(), in) )
+    const bool ok = deserializeData(c->model(), in);
+    raiseItemLimit(tabName, c->length());
+    if (!ok)
         return false;
 
     c->loadItems();
@@ -2496,7 +2499,8 @@ bool MainWindow::importDataV2(QDataStream *in)
     return true;
 }
 
-bool MainWindow::importDataV3(QDataStream *in, ImportOptions options)
+bool MainWindow::importDataV3(
+    QDataStream *in, ImportOptions options, QHash<QString, int> *itemCounts)
 {
     COPYQ_LOG("Importing v3 format");
 
@@ -2526,7 +2530,7 @@ bool MainWindow::importDataV3(QDataStream *in, ImportOptions options)
         if ( !tabs.contains(oldTabName) )
             continue;
 
-        if ( !importTabData(oldTabName, tabMap, tabProps, {}) )
+        if ( !importTabData(oldTabName, tabMap, tabProps, {}, itemCounts) )
             return false;
     }
 
@@ -2534,7 +2538,8 @@ bool MainWindow::importDataV3(QDataStream *in, ImportOptions options)
     return true;
 }
 
-bool MainWindow::importDataV4(QDataStream *in, ImportOptions options)
+bool MainWindow::importDataV4(
+    QDataStream *in, ImportOptions options, QHash<QString, int> *itemCounts)
 {
     COPYQ_LOG("Importing v4 format");
 
@@ -2558,7 +2563,7 @@ bool MainWindow::importDataV4(QDataStream *in, ImportOptions options)
         if ( !importSelection.tabs.contains(oldTabName) )
             continue;
 
-        if ( !importTabData(oldTabName, tabMap, tabProps, {}) )
+        if ( !importTabData(oldTabName, tabMap, tabProps, {}, itemCounts) )
             return false;
     }
 
@@ -2566,7 +2571,8 @@ bool MainWindow::importDataV4(QDataStream *in, ImportOptions options)
     return true;
 }
 
-bool MainWindow::importDataV5(QDataStream *in, ImportOptions options)
+bool MainWindow::importDataV5(
+    QDataStream *in, ImportOptions options, QHash<QString, int> *itemCounts)
 {
     in->setVersion(dataStreamImportVersionForV5);
 
@@ -2604,7 +2610,7 @@ bool MainWindow::importDataV5(QDataStream *in, ImportOptions options)
         if ( !importSelection.tabs.contains(oldTabName) )
             continue;
 
-        if ( !importTabData(oldTabName, tabMap, tabProps, key) )
+        if ( !importTabData(oldTabName, tabMap, tabProps, key, itemCounts) )
             return false;
     }
 
@@ -2616,7 +2622,8 @@ bool MainWindow::importTabData(
     const QString &requestedTabName,
     const QVariantMap &tabMap,
     const Tabs &tabProps,
-    const Encryption::EncryptionKey &key)
+    const Encryption::EncryptionKey &key,
+    QHash<QString, int> *itemCounts)
 {
     QString tabName = requestedTabName;
     renameToUnique( &tabName, ui->tabWidget->tabs() );
@@ -2636,13 +2643,30 @@ bool MainWindow::importTabData(
     QDataStream tabIn(tabBytes);
     tabIn.setVersion(dataStreamImportVersionDefault);
 
-    if ( !deserializeData(c->model(), &tabIn, &key) ) {
+    const bool ok = deserializeData(c->model(), &tabIn, &key);
+    itemCounts->insert(tabName, c->length());
+    if (!ok) {
         qCCritical(logCategory) << "Failed to import tab" << tabName;
         return false;
     }
 
     placeholder->expire();
     return true;
+}
+
+void MainWindow::raiseItemLimit(const QString &tabName, int itemCount)
+{
+    auto placeholder = getPlaceholder(tabName);
+    if (!placeholder || itemCount <= placeholder->maxItemCount())
+        return;
+
+    placeholder->setMaxItemCount(itemCount);
+
+    Tabs tabs;
+    TabProperties tab = tabs.tabProperties(tabName);
+    tab.raisedLimit = itemCount;
+    tabs.setTabProperties(tab);
+    tabs.saveRaisedLimits(&AppConfig().settings(), ui->tabWidget->tabs());
 }
 
 void MainWindow::updateEnabledCommands()
@@ -4580,15 +4604,16 @@ bool MainWindow::importDataFrom(
     }
 
     bool ok = false;
+    QHash<QString, int> itemCounts;
     const char *label = "unknown";
     if ( header.startsWith("CopyQ v5") ) {
-        ok = importDataV5(&in, options);
+        ok = importDataV5(&in, options, &itemCounts);
         label = "Import (v5) failed";
     } else if ( header.startsWith("CopyQ v4") ) {
-        ok = importDataV4(&in, options);
+        ok = importDataV4(&in, options, &itemCounts);
         label = "Import (v4) failed";
     } else if ( header.startsWith("CopyQ v3") ) {
-        ok = importDataV3(&in, options);
+        ok = importDataV3(&in, options, &itemCounts);
         label = "Import (v3) failed";
     } else if ( header.startsWith("CopyQ v2") || header.startsWith("CopyQ v1") ) {
         ok = importDataV2(&in);
@@ -4596,6 +4621,11 @@ bool MainWindow::importDataFrom(
     } else {
         qCCritical(logCategory) << "Unsupported import file format";
     }
+
+    // Do this after the limits from the imported configuration are applied
+    // and even if only some tabs were imported.
+    for (auto it = itemCounts.constBegin(); it != itemCounts.constEnd(); ++it)
+        raiseItemLimit(it.key(), it.value());
 
     return checkFileAndStreamErrors(file, in, label) && ok;
 }
@@ -4823,6 +4853,7 @@ void MainWindow::removeTabGroup(const QString &name)
             }
         }
 
+        Tabs().saveRaisedLimits(&AppConfig().settings(), ui->tabWidget->tabs());
         saveTabPositions();
     }
 }
@@ -4856,6 +4887,7 @@ void MainWindow::removeTab(bool ask, int tabIndex)
             placeholder->removeItems();
             placeholder->deleteLater();
             w->removeTab(tabIndex);
+            Tabs().saveRaisedLimits(&AppConfig().settings(), w->tabs());
             saveTabPositions();
         }
     }

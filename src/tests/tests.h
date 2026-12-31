@@ -382,6 +382,8 @@ private slots:
     void exportImportPasswordTab();
     void exportImportPasswordSettingsOnly();
     void exportImportPasswordCommandsOnly();
+    void importKeepsItemsOverLimit();
+    void importKeepsLimitsOfOtherTabs();
     void exportImportErrors();
 
 private:

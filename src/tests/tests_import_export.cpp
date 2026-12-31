@@ -3,6 +3,8 @@
 #include "test_utils.h"
 #include "tests.h"
 
+#include "common/settings.h"
+#include "common/tabs.h"
 #include "common/temporaryfile.h"
 
 #include <QRegularExpression>
@@ -72,7 +74,8 @@ void CoreTests::exportImport(int flags)
     KEYS(clipboardBrowserId);
     Q_ASSERT(QFile::exists(exportFilePath()));
 
-    RUN("config('maxitems', 10)", "10\n");
+    // Imported tab must keep all items even if it exceeds the limit.
+    RUN("config('maxitems', 2)", "2\n");
 
     // Import
     KEYS("Ctrl+Shift+I" << fileNameEditId << ":" + exportFilePath());
@@ -101,7 +104,7 @@ void CoreTests::exportImport(int flags)
     if (flags & ExportSettings)
         RUN("config('maxitems')", "20\n");
     else
-        RUN("config('maxitems')", "10\n");
+        RUN("config('maxitems')", "2\n");
 
     RUN("commands()[0].name", "test\n");
     RUN("commands()[0].cmd", "copyq help\n");
@@ -122,6 +125,83 @@ void CoreTests::exportImportNoPasswordCommandsOnly() { exportImport(ExportComman
 void CoreTests::exportImportPasswordTab() { exportImport(ExportWithPassword | ExportTab); }
 void CoreTests::exportImportPasswordSettingsOnly() { exportImport(ExportWithPassword | ExportSettings); }
 void CoreTests::exportImportPasswordCommandsOnly() { exportImport(ExportWithPassword | ExportCommands); }
+
+void CoreTests::importKeepsItemsOverLimit()
+{
+    const auto tab = testTab(1);
+    RUN("config('maxitems', 3)", "3\n");
+    RUN("tab" << tab << "add" << "3" << "2" << "1", "");
+    RUN("tab" << tab << "exportTab" << exportFilePath(), "");
+    RUN("config('maxitems', 2)", "2\n");
+
+    const auto tab1 = tab + " (1)";
+    RUN("importTab" << exportFilePath(), "");
+    RUN("setCurrentTab" << tab, "");
+    RUN("unload" << tab1, tab1 + "\n");
+    RUN("tab" << tab1 << "separator" << "," << "read" << "0" << "1" << "2", "1,2,3");
+
+    // The raised limit is not exported, so the tab renamed by import needs its own.
+    const auto tab2 = tab + " (1) (1)";
+    RUN("exportData" << exportFilePath(), "");
+    RUN("importData" << exportFilePath(), "");
+    TEST( m_test->stopServer() );
+    TEST( m_test->startServer() );
+    RUN("tab" << tab2 << "separator" << "," << "read" << "0" << "1" << "2", "1,2,3");
+
+    // The default limit applies again if it is higher.
+    RUN("config('maxitems', 4)", "4\n");
+    RUN("tab" << tab2 << "add" << "0", "");
+    RUN("tab" << tab2 << "separator" << "," << "read" << "0" << "1" << "2" << "3", "0,1,2,3");
+
+    // The raised limit is used if the default limit gets lower again.
+    RUN("config('maxitems', 2)", "2\n");
+    RUN("tab" << tab2 << "size", "3\n");
+}
+
+void CoreTests::importKeepsLimitsOfOtherTabs()
+{
+    // Import raises the limit of the first tab.
+    const auto tab1 = testTab(1);
+    RUN("config('maxitems', 3)", "3\n");
+    RUN("tab" << tab1 << "add" << "3" << "2" << "1", "");
+    RUN("tab" << tab1 << "exportTab" << exportFilePath(), "");
+    RUN("removeTab" << tab1, "");
+    RUN("config('maxitems', 2)", "2\n");
+    RUN("importTab" << exportFilePath(), "");
+    RUN("tab" << tab1 << "size", "3\n");
+    RUN("exportData" << exportFilePath(), "");
+
+    // The raised limit is not used for a new tab with the same name.
+    RUN("removeTab" << tab1, "");
+    RUN("tab" << tab1 << "add" << "2" << "1", "");
+    RUN("tab" << tab1 << "add" << "0", "");
+    RUN("tab" << tab1 << "size", "2\n");
+
+    // The raised limit is not exported and does not replace the limits of other tabs.
+    const auto tab2 = testTab(2);
+    TEST( m_test->stopServer() );
+    {
+        Settings settings;
+        settings.beginWriteArray("Tabs");
+        settings.setArrayIndex(0);
+        settings.setValue("name", tab2);
+        settings.setValue("max_item_count", 3);
+        settings.setArrayIndex(1);
+        settings.setValue("name", tab1 + " (1)");
+        settings.setValue("max_item_count", 1);
+        settings.endArray();
+    }
+    TEST( m_test->startServer() );
+    RUN("importData" << exportFilePath(), "");
+    RUN("unload" << tab1 + " (1)", tab1 + " (1)\n");
+    RUN("tab" << tab1 + " (1)" << "size", "3\n");
+    RUN("tab" << tab2 << "add" << "3" << "2" << "1", "");
+    RUN("tab" << tab2 << "size", "3\n");
+
+    // The raised limit does not replace the tab's own limit when tab settings are saved.
+    RUN("renameTab" << tab2 << testTab(3), "");
+    QCOMPARE( Tabs().tabProperties(tab1 + " (1)").maxItemCount, 1 );
+}
 
 void CoreTests::exportImportErrors()
 {

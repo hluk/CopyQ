@@ -662,14 +662,18 @@ private:
     bool canImport(const ImportSelection &importSelection);
     void importSelected(const ImportSelection &importSelection);
     bool importDataV2(QDataStream *in);
-    bool importDataV3(QDataStream *in, ImportOptions options);
-    bool importDataV4(QDataStream *in, ImportOptions options);
-    bool importDataV5(QDataStream *in, ImportOptions options);
+    bool importDataV3(QDataStream *in, ImportOptions options, QHash<QString, int> *itemCounts);
+    bool importDataV4(QDataStream *in, ImportOptions options, QHash<QString, int> *itemCounts);
+    bool importDataV5(QDataStream *in, ImportOptions options, QHash<QString, int> *itemCounts);
     bool importTabData(
         const QString &requestedTabName,
         const QVariantMap &tabMap,
         const Tabs &tabProps,
-        const Encryption::EncryptionKey &key);
+        const Encryption::EncryptionKey &key,
+        QHash<QString, int> *itemCounts);
+
+    /// Raise tab limit if needed, so the items are not removed when the tab is loaded again.
+    void raiseItemLimit(const QString &tabName, int itemCount);
 
     const Theme &theme() const;
 

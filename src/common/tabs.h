@@ -10,10 +10,15 @@
 
 class QSettings;
 
+constexpr auto optionRaisedLimits = "raised_item_limits";
+
 struct TabProperties {
     QString name;
     QString iconName;
+    // The limit of a tab is the larger of maxItemCount (or the default limit)
+    // and raisedLimit, the number of items an import needed.
     int maxItemCount = 0;
+    int raisedLimit = 0; // saved separately, see Tabs::saveRaisedLimits()
     bool storeItems = true;
     int encryptedExpireSeconds = 0;
 };
@@ -33,6 +38,9 @@ public:
     void setTabProperties(const TabProperties &tabProperties);
 
     void save(QSettings *settings, const QStringList &tabs);
+
+    /// Save only the limits raised by import. These are not exported.
+    void saveRaisedLimits(QSettings *settings, const QStringList &tabs) const;
 
 private:
     struct PrivateData;

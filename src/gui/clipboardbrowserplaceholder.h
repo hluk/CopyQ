@@ -33,6 +33,7 @@ public:
     bool setTabName(const QString &tabName);
     QString tabName() const { return m_tabName; }
 
+    int maxItemCount() const { return m_maxItemCount; }
     void setMaxItemCount(int count);
     void setStoreItems(bool store);
     void setEncryptedExpireSeconds(int seconds);
