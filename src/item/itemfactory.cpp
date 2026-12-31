@@ -267,7 +267,11 @@ public:
     bool matches(const QModelIndex &index, const ItemFilter &filter) const override
     {
         const QString text = index.data(contentType::text).toString();
-        return filter.matches(text) || filter.matches(accentsRemoved(text));
+        if ( filter.matches(text) )
+            return true;
+
+        const QString noAccents = accentsRemoved(text);
+        return noAccents != text && filter.matches(noAccents);
     }
 
     bool supportsEncryption() const override { return true; }

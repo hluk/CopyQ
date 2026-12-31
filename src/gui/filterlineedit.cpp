@@ -202,6 +202,14 @@ public:
         , m_needles( searchString.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts) )
         , m_caseSensitivity(caseSensitivity)
     {
+        // A compiled expression searches much faster than
+        // QString::contains() with Qt::CaseInsensitive.
+        if (caseSensitivity == Qt::CaseInsensitive) {
+            for (const QString &needle : m_needles) {
+                m_patterns.append(QRegularExpression(
+                    QRegularExpression::escape(needle), QRegularExpression::CaseInsensitiveOption));
+            }
+        }
     }
 
     bool matchesNone() const override
@@ -211,6 +219,11 @@ public:
 
     bool matches(const QString &text) const override
     {
+        if (m_caseSensitivity == Qt::CaseInsensitive) {
+            return std::all_of(std::begin(m_patterns), std::end(m_patterns),
+                [&text](const QRegularExpression &re) { return text.contains(re); });
+        }
+
         return std::all_of(std::begin(m_needles), std::end(m_needles),
             [&text, this](const QString &needle) {
                 return text.contains(needle, m_caseSensitivity);
@@ -306,6 +319,7 @@ private:
 
     QStringList m_needles;
     Qt::CaseSensitivity m_caseSensitivity;
+    QList<QRegularExpression> m_patterns;
 };
 
 class FilterHistory final {

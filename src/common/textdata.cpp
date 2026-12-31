@@ -132,8 +132,12 @@ QVariantMap createDataMap(const QString &format, const QString &value)
 
 QString accentsRemoved(const QString &text)
 {
-    if (text.isEmpty())
-        return {};
+    // Characters before U+00C0 have no accent to remove.
+    if ( std::none_of(std::begin(text), std::end(text),
+            [](QChar c){ return c.unicode() >= 0xC0; }) )
+    {
+        return text;
+    }
 
     QString result = text.normalized(QString::NormalizationForm_D);
     const auto newEnd = std::remove_if(
