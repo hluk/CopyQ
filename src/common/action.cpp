@@ -76,6 +76,7 @@ QList< QList<QStringList> > parseCommands(const QString &cmd, const QStringList 
         const QChar &c = cmd[i];
 
         if (percent && (c == '1' || (c >= '2' && c <= '9' && capturedTexts.size() > 1))) {
+            percent = false;
             arg.resize( arg.size() - 1 );
             arg.append( capturedTexts.value(c.digitValue() - 1) );
             continue;

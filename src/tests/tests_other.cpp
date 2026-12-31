@@ -291,6 +291,23 @@ void CoreTests::action()
     RUN(args << "read" << "0" << "1" << "2", "C\nB\nA");
 }
 
+void CoreTests::actionArgumentFollowedByDigit()
+{
+    const Args args = Args("tab") << testTab(1);
+    const auto action = QString::fromLatin1("copyq %1 print").arg(args.join(" "));
+
+    RUN(args << "add" << "abc", "");
+
+    // Digits after "%1" are not part of the placeholder.
+    RUN(args << "action" << "0" << action + " %11" << "", "");
+    WAIT_ON_OUTPUT(args << "size", "2\n");
+    RUN(args << "read" << "0", "abc1");
+
+    RUN(args << "action" << "0" << action + " %1%1" << "", "");
+    WAIT_ON_OUTPUT(args << "size", "3\n");
+    RUN(args << "read" << "0", "abc1abc1");
+}
+
 void CoreTests::renameTab()
 {
     const QString tab1 = testTab(1);
