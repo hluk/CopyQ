@@ -270,10 +270,8 @@ public:
         if ( filter.matches(text) )
             return true;
 
-        // Only characters from U+00C0 on can have an accent to remove.
-        const bool mayHaveAccents = std::any_of(
-            text.cbegin(), text.cend(), [](QChar c){ return c.unicode() >= 0x00C0; });
-        return mayHaveAccents && filter.matches(accentsRemoved(text));
+        const QString noAccents = accentsRemoved(text);
+        return noAccents != text && filter.matches(noAccents);
     }
 
     bool supportsEncryption() const override { return true; }
