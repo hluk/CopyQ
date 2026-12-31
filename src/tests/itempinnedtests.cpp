@@ -70,6 +70,35 @@ void ItemPinnedTests::pinMultiple()
     RUN("-e" << "plugins.itempinned.isPinned(3)", "true\n");
 }
 
+void ItemPinnedTests::pastePinnedItem()
+{
+    TEST(m_test->setClipboard("pinned"));
+    WAIT_ON_OUTPUT("read" << "0", "pinned");
+    RUN("-e" << "plugins.itempinned.pin(0)", "");
+
+    KEYS(clipboardBrowserId << keyNameFor(QKeySequence::Paste));
+
+    RUN("size", "2\n");
+    RUN("separator" << " " << "read" << "0" << "1", "pinned pinned");
+    RUN("-e" << "plugins.itempinned.isPinned(0)", "true\n");
+    RUN("-e" << "plugins.itempinned.isPinned(1)", "false\n");
+}
+
+void ItemPinnedTests::pasteMultipleItems()
+{
+    RUN("add" << "unpinned" << "pinned", "");
+    RUN("-e" << "plugins.itempinned.pin(0)", "");
+
+    KEYS(clipboardBrowserId << "CTRL+A" << keyNameFor(QKeySequence::Copy));
+    WAIT_FOR_CLIPBOARD("pinned\nunpinned");
+    KEYS(keyNameFor(QKeySequence::Paste));
+
+    RUN("size", "4\n");
+    RUN("separator" << " " << "read" << "0" << "1" << "2" << "3", "pinned pinned unpinned unpinned");
+    RUN("-e" << "plugins.itempinned.isPinned(0)", "true\n");
+    RUN("-e" << "plugins.itempinned.isPinned(1, 2, 3)", "false\n");
+}
+
 void ItemPinnedTests::unpin()
 {
     RUN("add" << "b" << "a", "");

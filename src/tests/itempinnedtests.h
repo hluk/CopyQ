@@ -22,6 +22,8 @@ private slots:
     void isPinned();
     void pin();
     void pinMultiple();
+    void pastePinnedItem();
+    void pasteMultipleItems();
     void unpin();
     void unpinMultiple();
 

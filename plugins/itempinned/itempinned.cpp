@@ -158,6 +158,12 @@ ItemPinnedSaver::ItemPinnedSaver(QAbstractItemModel *model, const ItemSaverPtr &
     updateLastPinned( 0, m_model->rowCount() );
 }
 
+void ItemPinnedSaver::prepareForPaste(QVariantMap *data)
+{
+    ItemSaverWrapper::prepareForPaste(data);
+    data->remove(mimePinned);
+}
+
 bool ItemPinnedSaver::canRemoveItems(const QList<QModelIndex> &indexList, QString *error)
 {
     if ( !containsPinnedItems(indexList) )

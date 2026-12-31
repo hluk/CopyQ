@@ -37,6 +37,11 @@ QVariantMap ItemSaverWrapper::copyItem(const QAbstractItemModel &model, const QV
     return m_saver->copyItem(model, itemData);
 }
 
+void ItemSaverWrapper::prepareForPaste(QVariantMap *data)
+{
+    m_saver->prepareForPaste(data);
+}
+
 void ItemSaverWrapper::setFocus(bool focus)
 {
     return m_saver->setFocus(focus);
