@@ -1,0 +1,75 @@
+#compdef copyq
+
+# Mirror commandHelp() without starting CopyQ or querying the clipboard.
+local -a cmds=(
+    'show:show the main window'
+    'hide:hide the main window'
+    'toggle:toggle the main window'
+    'menu:open the context menu'
+    'exit:stop the server'
+    'disable:stop storing clipboard changes'
+    'enable:resume storing clipboard changes'
+    'clipboard:print clipboard contents'
+    'selection:print the X11 selection'
+    'paste:paste into the current window'
+    'copy:copy from the current window or set clipboard contents'
+    'count:count items in the current tab'
+    'select:copy an item to the clipboard'
+    'next:copy the next item'
+    'previous:copy the previous item'
+    'add:add text to the current tab'
+    'insert:insert text at a row'
+    'remove:remove items'
+    'edit:edit items'
+    'separator:set the output separator'
+    'read:print raw clipboard or item data'
+    'write:write raw item data'
+    'action:show the action dialog or run a program'
+    'popup:show a notification'
+    'tab:list tabs or run a command on a tab'
+    'removetab:remove a tab'
+    'renametab:rename a tab'
+    'exporttab:export items to a file'
+    'importtab:import items from a file'
+    'config:list, get or set options'
+    'eval:evaluate a script'
+)
+local -a expl opts=(-e)
+local -i pos=2
+
+# A session selector must precede the command.
+if (( CURRENT > 2 )); then
+    case $words[2] in
+        session|-s|--session) pos=4 ;;
+        --session=*) pos=3 ;;
+    esac
+fi
+
+(( CURRENT >= pos )) || return 1
+
+if (( CURRENT == pos )) || [[ $words[pos] == (help|-h|--help) ]]; then
+    cmds+=('help:show command help' 'version:show version information')
+    opts+=(-h --help -v --version --start-server)
+    if (( pos == 2 || CURRENT > pos )); then
+        cmds+=('session:select a session')
+        opts+=(-s --session)
+    fi
+else
+    # Only client commands can follow --start-server or a tab selector.
+    [[ $words[pos] == --start-server ]] && (( ++pos ))
+    while (( CURRENT > pos )) && [[ $words[pos] == (tab|separator) ]]; do
+        (( pos += 2 ))
+    done
+
+    if (( CURRENT == pos + 1 )) && [[ $words[pos] == (importtab|exporttab) ]]; then
+        _files
+        return
+    fi
+    (( CURRENT == pos )) || return 1
+fi
+
+if [[ $PREFIX == -* ]]; then
+    _wanted options expl option compadd -a opts
+else
+    _describe -t commands command cmds
+fi
