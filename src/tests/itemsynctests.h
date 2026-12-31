@@ -31,6 +31,7 @@ private slots:
     void removeOwnItems();
     void removeNotOwnedItems();
     void removeNotOwnedItemsCancel();
+    void removeAfterNewItemArrives();
     void removeFiles();
 
     void modifyItems();

@@ -703,25 +703,34 @@ void ClipboardBrowser::removeIndexes(const QModelIndexList &indexes, QString *er
         *error = "No valid rows specified";
     }
 
-    if ( !canRemoveItems(indexes, error) )
+    // A plugin can open a confirmation dialog, and the removal script can
+    // also change the tab. Keep tracking the original items through both.
+    QPointer<QObject> self(this);
+    auto toRemove = toPersistentModelIndexList(indexes);
+    const auto stillRemovable = [&]() {
+        return self && m_itemSaver && std::all_of(
+            toRemove.cbegin(), toRemove.cend(), [this](const QPersistentModelIndex &index) {
+                return index.isValid() && m_itemSaver->canDropItem(index);
+            });
+    };
+
+    if ( !canRemoveItems(indexes, error) || !stillRemovable() )
         return;
 
-    auto toRemove = toPersistentModelIndexList(indexes);
     std::sort( std::begin(toRemove), std::end(toRemove) );
 
-    QPointer<QObject> self(this);
     bool canRemove = true;
     emit runOnRemoveItemsHandler(toRemove, &canRemove);
     if (!canRemove) {
         COPYQ_LOG("Item removal cancelled from script");
         return;
     }
-    if (!self)
+    if ( !stillRemovable() )
         return;
 
     m_itemSaver->itemsRemovedByUser(toRemove);
-
-    dropIndexes(toRemove);
+    if (self)
+        dropIndexes(toRemove);
 }
 
 bool ClipboardBrowser::canRemoveItems(const QModelIndexList &indexes, QString *error)
@@ -1571,16 +1580,16 @@ void ClipboardBrowser::remove()
         window(), tr("Remove Items?"),
         tr("Some selected items are pinned or have locked tags. Remove the other selected items?"),
         QMessageBox::No | QMessageBox::Yes, QMessageBox::No );
-    if (answer != QMessageBox::Yes || !self)
+    if (answer != QMessageBox::Yes || !self || !m_itemSaver)
         return;
 
     removable.clear();
     for (const auto &index : pending) {
-        if ( index.isValid() )
-            removable.append(index);
+        if ( !index.isValid() )
+            return;
+        removable.append(index);
     }
-    if ( !removable.isEmpty() )
-        removeIndexes(removable);
+    removeIndexes(removable);
 }
 
 void ClipboardBrowser::sortItems(const QModelIndexList &indexes)
