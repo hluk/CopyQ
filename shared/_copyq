@@ -39,7 +39,7 @@ local -i pos=2
 
 # A session selector must precede the command.
 if (( CURRENT > 2 )); then
-    case $words[2] in
+    case ${(Q)words[2]} in
         session|-s|--session) pos=4 ;;
         --session=*) pos=3 ;;
     esac
@@ -47,7 +47,9 @@ fi
 
 (( CURRENT >= pos )) || return 1
 
-if (( CURRENT == pos )) || [[ $words[pos] == (help|-h|--help) ]]; then
+# Parse completed arguments without changing the editor's words or cursor.
+local -a args=( "${(@Q)words[pos,CURRENT-1]}" )
+if (( CURRENT == pos )) || [[ $args[1] == (help|-h|--help) ]]; then
     cmds+=('help:show command help' 'version:show version information')
     opts+=(-h --help -v --version --start-server)
     if (( pos == 2 || CURRENT > pos )); then
@@ -55,17 +57,24 @@ if (( CURRENT == pos )) || [[ $words[pos] == (help|-h|--help) ]]; then
         opts+=(-s --session)
     fi
 else
-    # Only client commands can follow --start-server or a tab selector.
-    [[ $words[pos] == --start-server ]] && (( ++pos ))
-    while (( CURRENT > pos )) && [[ $words[pos] == (tab|separator) ]]; do
-        (( pos += 2 ))
+    [[ $args[1] == --start-server ]] && shift args
+
+    # The client consumes the first -- and takes later arguments literally.
+    local -i raw=${args[(i)--]}
+    if (( raw <= $#args )); then
+        args[raw]=()
+        opts=()
+    fi
+
+    while (( $#args >= 2 )) && [[ $args[1] == (tab|separator) ]]; do
+        shift 2 args
     done
 
-    if (( CURRENT == pos + 1 )) && [[ $words[pos] == (importtab|exporttab) ]]; then
+    if (( $#args == 1 )) && [[ $args[1] == (importtab|exporttab) ]]; then
         _files
         return
     fi
-    (( CURRENT == pos )) || return 1
+    (( $#args == 0 )) || return 1
 fi
 
 if [[ $PREFIX == -* ]]; then
