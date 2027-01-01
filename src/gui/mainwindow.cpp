@@ -2146,42 +2146,45 @@ QAction *MainWindow::actionForMenuItem(Actions::Id id, QWidget *parent, Qt::Shor
     return action;
 }
 
-void MainWindow::addMenuItems(TrayMenu *menu, ClipboardBrowserPlaceholder *placeholder, int maxItemCount, const QString &searchText)
+void MainWindow::addMenuItems(TrayMenu *menu, const QList<ClipboardBrowserPlaceholder*> &placeholders, int maxItemCount, const QString &searchText)
 {
     WidgetSizeGuard sizeGuard(menu);
     menu->clearClipboardItems();
 
-    if (maxItemCount <= 0)
-        return;
-
-    if (!placeholder)
-        return;
-
-    const ClipboardBrowser *c = placeholder->createBrowser();
-    if (!c)
-        return;
-
     int itemCount = 0;
-    for ( int i = 0; i < c->length() && itemCount < maxItemCount; ++i ) {
-        const QModelIndex index = c->model()->index(i, 0);
-        if ( !searchText.isEmpty() && !menuItemMatches(index, searchText) )
+    for (auto placeholder : placeholders) {
+        if (itemCount >= maxItemCount)
+            return;
+
+        if (!placeholder)
             continue;
-        QVariantMap data = index.data(contentType::data).toMap();
-        QAction *act = menu->addClipboardItemAction(data, m_options.trayImages);
-        if ( !m_displayCommands.isEmpty() ) {
-            data.insert(mimeCurrentTab, c->tabName());
-            data.insert(mimeDisplayItemInMenu, QByteArrayLiteral("1"));
-            PersistentDisplayItem item(act, data);
-            onItemWidgetCreated(item);
+
+        const ClipboardBrowser *c = placeholder->createBrowser();
+        if (!c)
+            continue;
+
+        for ( int i = 0; i < c->length() && itemCount < maxItemCount; ++i ) {
+            const QModelIndex index = c->model()->index(i, 0);
+            if ( !searchText.isEmpty() && !menuItemMatches(index, searchText) )
+                continue;
+            QVariantMap data = index.data(contentType::data).toMap();
+            QAction *act = menu->addClipboardItemAction(data, m_options.trayImages, c->tabName());
+            if ( !m_displayCommands.isEmpty() ) {
+                data.insert(mimeCurrentTab, c->tabName());
+                data.insert(mimeDisplayItemInMenu, QByteArrayLiteral("1"));
+                PersistentDisplayItem item(act, data);
+                onItemWidgetCreated(item);
+            }
+            ++itemCount;
         }
-        ++itemCount;
     }
 }
 
-void MainWindow::activateMenuItem(ClipboardBrowserPlaceholder *placeholder, const QVariantMap &data, bool omitPaste)
+void MainWindow::activateMenuItem(const QString &tabName, const QVariantMap &data, bool omitPaste)
 {
     if ( m_sharedData->moveItemOnReturnKey ) {
         const auto itemHash = ::hash(data);
+        ClipboardBrowserPlaceholder *placeholder = getPlaceholder(tabName);
         if (placeholder) {
             ClipboardBrowser *c = placeholder->createBrowser();
             if (c)
@@ -3253,6 +3256,7 @@ void MainWindow::loadSettings(QSettings &settings, AppConfig *appConfig)
     m_options.trayCommands = appConfig->option<Config::tray_commands>();
     m_options.trayCurrentTab = appConfig->option<Config::tray_tab_is_current>();
     m_options.trayTabName = appConfig->option<Config::tray_tab>();
+    m_options.traySearchAllTabs = appConfig->option<Config::tray_search_all_tabs>();
     m_options.trayImages = appConfig->option<Config::tray_images>();
     m_options.trayMenuOpenOnLeftClick = appConfig->option<Config::tray_menu_open_on_left_click>();
     m_options.clipboardTab = appConfig->option<Config::clipboard_tab>();
@@ -3404,16 +3408,16 @@ bool MainWindow::focusPrevious()
     return true;
 }
 
-void MainWindow::onMenuActionTriggered(const QVariantMap &data, bool omitPaste)
+void MainWindow::onMenuActionTriggered(const QVariantMap &data, const QString &tabName, bool omitPaste)
 {
     m_menu->close();
-    activateMenuItem( getPlaceholderForMenu(), data, omitPaste );
+    activateMenuItem( tabName, data, omitPaste );
 }
 
-void MainWindow::onTrayActionTriggered(const QVariantMap &data, bool omitPaste)
+void MainWindow::onTrayActionTriggered(const QVariantMap &data, const QString &tabName, bool omitPaste)
 {
     m_trayMenu->close();
-    activateMenuItem( getPlaceholderForTrayMenu(), data, omitPaste );
+    activateMenuItem( tabName, data, omitPaste );
 }
 
 void MainWindow::trayActivated(int reason)
@@ -4084,6 +4088,21 @@ ClipboardBrowserPlaceholder *MainWindow::getPlaceholderForTrayMenu()
     return i != -1 ? getPlaceholder(i) : nullptr;
 }
 
+QList<ClipboardBrowserPlaceholder*> MainWindow::getPlaceholdersForTraySearch()
+{
+    ClipboardBrowserPlaceholder *trayPlaceholder = getPlaceholderForTrayMenu();
+    QList<ClipboardBrowserPlaceholder*> placeholders{trayPlaceholder};
+
+    for (int i = 0; i < ui->tabWidget->count(); ++i) {
+        ClipboardBrowserPlaceholder *placeholder = getPlaceholder(i);
+        // Avoid asking for password while typing.
+        if (placeholder && placeholder != trayPlaceholder && !placeholder->isLocked())
+            placeholders.append(placeholder);
+    }
+
+    return placeholders;
+}
+
 void MainWindow::onFilterChanged()
 {
     ItemFilterPtr filter = ui->searchBar->filter();
@@ -4225,12 +4244,16 @@ void MainWindow::initTrayMenuItems()
 
 void MainWindow::filterMenuItems(const QString &searchText)
 {
-    addMenuItems(m_menu, getPlaceholderForMenu(), m_menuMaxItemCount, searchText);
+    addMenuItems(m_menu, {getPlaceholderForMenu()}, m_menuMaxItemCount, searchText);
 }
 
 void MainWindow::filterTrayMenuItems(const QString &searchText)
 {
-    addMenuItems(m_trayMenu, getPlaceholderForTrayMenu(), m_options.trayItems, searchText);
+    const QList<ClipboardBrowserPlaceholder*> placeholders =
+        m_options.traySearchAllTabs && !searchText.isEmpty()
+        ? getPlaceholdersForTraySearch()
+        : QList<ClipboardBrowserPlaceholder*>{getPlaceholderForTrayMenu()};
+    addMenuItems(m_trayMenu, placeholders, m_options.trayItems, searchText);
     m_trayMenu->markItemInClipboard(m_clipboardData);
 }
 

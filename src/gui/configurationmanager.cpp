@@ -309,6 +309,7 @@ void ConfigurationManager::initOptions()
     bind<Config::tray_item_paste>(m_tabTray->checkBoxPasteMenuItem);
     bind<Config::tray_commands>(m_tabTray->checkBoxTrayShowCommands);
     bind<Config::tray_tab_is_current>(m_tabTray->checkBoxMenuTabIsCurrent);
+    bind<Config::tray_search_all_tabs>(m_tabTray->checkBoxTraySearchAllTabs);
     bind<Config::tray_images>(m_tabTray->checkBoxTrayImages);
     bind<Config::tray_tab>(m_tabTray->comboBoxMenuTab->lineEdit());
 

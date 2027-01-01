@@ -165,6 +165,16 @@
         </layout>
        </item>
        <item>
+        <widget class="QCheckBox" name="checkBoxTraySearchAllTabs">
+         <property name="toolTip">
+          <string>Search items in all tabs when typing in tray menu (locked tabs are skipped)</string>
+         </property>
+         <property name="text">
+          <string>&amp;Search in all tabs</string>
+         </property>
+        </widget>
+       </item>
+       <item>
         <widget class="QCheckBox" name="checkBoxPasteMenuItem">
          <property name="toolTip">
           <string>Paste item to current window after selecting it in menu</string>

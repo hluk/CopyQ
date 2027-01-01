@@ -26,6 +26,7 @@ Q_DECLARE_LOGGING_CATEGORY(logCategory)
 Q_LOGGING_CATEGORY(logCategory, "copyq.traymenu")
 
 const char propertyTextFormat[] = "CopyQ_text_format";
+const char propertyTabName[] = "CopyQ_tab_name";
 
 const QIcon iconClipboard() { return getIcon("clipboard", IconPaste); }
 
@@ -136,7 +137,7 @@ bool TrayMenu::updateIconFromData(QAction *act, const QVariantMap &data)
     return true;
 }
 
-QAction *TrayMenu::addClipboardItemAction(const QVariantMap &data, bool showImages)
+QAction *TrayMenu::addClipboardItemAction(const QVariantMap &data, bool showImages, const QString &tabName)
 {
     // Show search text at top of the menu.
     if ( m_clipboardItemActionCount == 0 && m_searchText.isEmpty() ) {
@@ -151,6 +152,7 @@ QAction *TrayMenu::addClipboardItemAction(const QVariantMap &data, bool showImag
     m_clipboardActions.append(act);
 
     act->setData(data);
+    act->setProperty(propertyTabName, tabName);
 
     insertAction(m_clipboardItemActionsSeparator, act);
 
@@ -420,7 +422,8 @@ void TrayMenu::onClipboardItemActionTriggered()
     Q_ASSERT(act != nullptr);
 
     const auto actionData = act->data().toMap();
-    emit clipboardItemActionTriggered(actionData, m_omitPaste);
+    const auto tabName = act->property(propertyTabName).toString();
+    emit clipboardItemActionTriggered(actionData, tabName, m_omitPaste);
     close();
 }
 
