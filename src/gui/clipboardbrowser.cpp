@@ -48,12 +48,12 @@ enum class MoveType {
 class TemporaryDragAndDropImage final : public QObject {
 public:
     /// Return temporary image file for data or nullptr if file cannot be created.
-    static TemporaryDragAndDropImage *create(QMimeData *mimeData, QObject *parent)
+    static TemporaryDragAndDropImage *create(QMimeData *mimeData)
     {
         if ( !mimeData->hasImage() || mimeData->hasFormat(mimeUriList) )
             return nullptr;
 
-        return new TemporaryDragAndDropImage(mimeData, parent);
+        return new TemporaryDragAndDropImage(mimeData);
     }
 
     /// Remove temporary image file after an interval (allows target application to read all data).
@@ -64,13 +64,15 @@ public:
 
     ~TemporaryDragAndDropImage()
     {
-        if ( m_filePath.isEmpty() )
+        if ( !m_filePath.isEmpty() )
             QFile::remove(m_filePath);
     }
 
 private:
-    TemporaryDragAndDropImage(QMimeData *mimeData, QObject *parent)
-        : QObject(parent)
+    // The object must outlive the item list, which can be unloaded before the
+    // target application reads the file.
+    explicit TemporaryDragAndDropImage(QMimeData *mimeData)
+        : QObject(qApp)
     {
         // Save image as PNG.
         const QImage image = mimeData->imageData().value<QImage>();
@@ -90,13 +92,26 @@ private:
 
         // Set interval to wait before removing temporary file after data were dropped.
         const int transferRateBytesPerSecond = 100000;
-        const int removeAfterDropSeconds = 5 + static_cast<int>(imageFile.size()) / transferRateBytesPerSecond;
+        const int removeAfterDropSeconds = 5 * 60 + static_cast<int>(imageFile.size()) / transferRateBytesPerSecond;
         initSingleShotTimer( &m_timerRemove, removeAfterDropSeconds * 1000, this, &TemporaryDragAndDropImage::deleteLater );
     }
 
     QTimer m_timerRemove;
     QString m_filePath;
 };
+
+/// Serialize item data for mimeItems without references to item data files.
+QByteArray serializeItem(const QVariantMap &data)
+{
+    QVariantMap itemData;
+    for (auto it = data.constBegin(); it != data.constEnd(); ++it)
+        itemData.insert( it.key(), it.value().toByteArray() );
+
+    QByteArray bytes;
+    QDataStream stream(&bytes, QIODevice::WriteOnly);
+    stream << itemData;
+    return bytes;
+}
 
 bool alphaSort(const QModelIndex &lhs, const QModelIndex &rhs)
 {
@@ -1070,7 +1085,11 @@ void ClipboardBrowser::mouseMoveEvent(QMouseEvent *event)
     drag->setPixmap( renderItemPreview(selected, 150, 150) );
 
     TemporaryDragAndDropImage *temporaryImage =
-            TemporaryDragAndDropImage::create(drag->mimeData(), this);
+            TemporaryDragAndDropImage::create(drag->mimeData());
+
+    // Let other tabs copy the original item without the link to the temporary file.
+    if ( temporaryImage && !data.contains(mimeItems) )
+        drag->mimeData()->setData( mimeItems, serializeItem(data) );
 
     // Save persistent indexes so after the items are dropped (and added) these indexes remain valid.
     auto indexesToRemove = toPersistentModelIndexList(selected);
@@ -1079,6 +1098,9 @@ void ClipboardBrowser::mouseMoveEvent(QMouseEvent *event)
     // Default action is "copy" which works for most apps,
     // "move" action is used only in item list by default.
     Qt::DropAction dropAction = drag->exec(Qt::CopyAction | Qt::MoveAction, Qt::CopyAction);
+
+    if (temporaryImage)
+        temporaryImage->drop();
 
     if (dropAction == Qt::MoveAction) {
         selected.clear();
@@ -1108,9 +1130,6 @@ void ClipboardBrowser::mouseMoveEvent(QMouseEvent *event)
     update();
 
     event->accept();
-
-    if (temporaryImage)
-        temporaryImage->drop();
 }
 
 void ClipboardBrowser::enterEvent(QEnterEvent *event)

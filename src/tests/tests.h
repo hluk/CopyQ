@@ -359,6 +359,7 @@ private slots:
 
     void tabTreeDragResize();
     void dragNDropItemOrder();
+    void dragNDropImageToTabTree();
     void dragNDropItemToTabTree();
     void dragNDropTreeTab();
     void dragNDropTreeTabNested();
