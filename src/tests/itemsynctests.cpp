@@ -421,6 +421,35 @@ void ItemSyncTests::removeNotOwnedItemsCancel()
     TEST_SELECTED(tab1.toUtf8() + " 1 1\n");
 }
 
+void ItemSyncTests::removeAfterNewItemArrives()
+{
+    TEST(m_test->stopServer());
+    m_test->setEnv("COPYQ_ALLOW_PLUGINS", "*itemtests*,*itemsync*,*itempinned*");
+    TEST(m_test->startServer());
+
+    TestDir dir(1);
+    const auto tab = testTab(1);
+    const auto args = Args() << "tab" << tab;
+    TEST(createFile(dir, "a.txt", "A"));
+    TEST(createFile(dir, "b.txt", "B"));
+    RUN("show" << tab, "");
+    WAIT_ON_OUTPUT(args << "read" << "0" << "1", "A\nB");
+    RUN(args << "plugins.itempinned.pin(0)", "");
+    RUN(args << "selectItems" << "0" << "1", "true\n");
+
+    // Confirm removal of the unpinned item, then shift it down while
+    // the second dialog asks about deleting its associated file.
+    KEYS(clipboardBrowserId << m_test->shortcutToRemove() << "focus::QPushButton'No'<:QMessageBox");
+    KEYS("TAB" << "focus::QPushButton'Yes'" << "SPACE" << confirmRemoveDialogId);
+    RUN(args << "add" << "NEW", "");
+    RUN(args << "read" << "0" << "1" << "2", "A\nNEW\nB");
+    KEYS(confirmRemoveDialogId << "ENTER" << clipboardBrowserId);
+
+    RUN(args << "read" << "0" << "1" << "2", "A\nNEW\n");
+    QVERIFY(dir.file("a.txt")->exists());
+    QVERIFY(!dir.file("b.txt")->exists());
+}
+
 void ItemSyncTests::removeFiles()
 {
     TestDir dir1(1);

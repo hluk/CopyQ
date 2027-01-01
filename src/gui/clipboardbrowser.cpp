@@ -703,25 +703,34 @@ void ClipboardBrowser::removeIndexes(const QModelIndexList &indexes, QString *er
         *error = "No valid rows specified";
     }
 
-    if ( !canRemoveItems(indexes, error) )
+    // A plugin can open a confirmation dialog, and the removal script can
+    // also change the tab. Keep tracking the original items through both.
+    QPointer<QObject> self(this);
+    auto toRemove = toPersistentModelIndexList(indexes);
+    const auto stillRemovable = [&]() {
+        return self && m_itemSaver && std::all_of(
+            toRemove.cbegin(), toRemove.cend(), [this](const QPersistentModelIndex &index) {
+                return index.isValid() && m_itemSaver->canDropItem(index);
+            });
+    };
+
+    if ( !canRemoveItems(indexes, error) || !stillRemovable() )
         return;
 
-    auto toRemove = toPersistentModelIndexList(indexes);
     std::sort( std::begin(toRemove), std::end(toRemove) );
 
-    QPointer<QObject> self(this);
     bool canRemove = true;
     emit runOnRemoveItemsHandler(toRemove, &canRemove);
     if (!canRemove) {
         COPYQ_LOG("Item removal cancelled from script");
         return;
     }
-    if (!self)
+    if ( !stillRemovable() )
         return;
 
     m_itemSaver->itemsRemovedByUser(toRemove);
-
-    dropIndexes(toRemove);
+    if (self)
+        dropIndexes(toRemove);
 }
 
 bool ClipboardBrowser::canRemoveItems(const QModelIndexList &indexes, QString *error)
@@ -1551,8 +1560,36 @@ void ClipboardBrowser::editSelected()
 
 void ClipboardBrowser::remove()
 {
-    const QModelIndexList toRemove = selectedIndexes();
-    removeIndexes(toRemove);
+    const auto selected = selectedIndexes();
+    auto removable = selected;
+    // Exclude pinned and locked items without prompting about synchronized
+    // files. removeIndexes() still checks the normal removal permissions.
+    removable.removeIf([this](const QModelIndex &index) {
+        return !m_itemSaver->canDropItem(index);
+    });
+
+    if ( removable.isEmpty() || removable.size() == selected.size() ) {
+        removeIndexes(selected);
+        return;
+    }
+
+    // The clipboard can change while the question is open.
+    const auto pending = toPersistentModelIndexList(removable);
+    QPointer<QObject> self(this);
+    const auto answer = QMessageBox::question(
+        window(), tr("Remove Items?"),
+        tr("Some selected items are pinned or have locked tags. Remove the other selected items?"),
+        QMessageBox::No | QMessageBox::Yes, QMessageBox::No );
+    if (answer != QMessageBox::Yes || !self || !m_itemSaver)
+        return;
+
+    removable.clear();
+    for (const auto &index : pending) {
+        if ( !index.isValid() )
+            return;
+        removable.append(index);
+    }
+    removeIndexes(removable);
 }
 
 void ClipboardBrowser::sortItems(const QModelIndexList &indexes)

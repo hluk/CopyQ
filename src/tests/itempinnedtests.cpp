@@ -117,6 +117,30 @@ void ItemPinnedTests::removePinnedThrows()
     RUN("separator" << " " << "read" << "0" << "1", "a b");
 }
 
+void ItemPinnedTests::removeUnpinnedFromSelection()
+{
+    RUN("add" << "other" << "b" << "pinned" << "a", "");
+    RUN("-e" << "plugins.itempinned.pin(1)", "");
+    RUN_EXPECT_ERROR("remove" << "0" << "1" << "2", CommandException);
+
+    RUN("show", "");
+    RUN("selectItems" << "0" << "1" << "2", "true\n");
+
+    // The default button must leave the whole selection intact.
+    const auto confirm = "focus::QPushButton'No'<:QMessageBox";
+    KEYS(clipboardBrowserId << m_test->shortcutToRemove() << confirm);
+    KEYS(confirm << "ENTER" << clipboardBrowserId);
+    RUN("read" << "0" << "1" << "2" << "3", "a\npinned\nb\nother");
+
+    // New clipboard entries can shift the selected rows while the dialog is open.
+    KEYS(clipboardBrowserId << m_test->shortcutToRemove() << confirm);
+    RUN("add" << "new", "");
+    KEYS(confirm << "TAB" << "focus::QPushButton'Yes'" << "SPACE" << clipboardBrowserId);
+    RUN("size", "3\n");
+    RUN("read" << "0" << "1" << "2", "new\npinned\nother");
+    RUN("-e" << "plugins.itempinned.isPinned(1)", "true\n");
+}
+
 void ItemPinnedTests::pinToRow()
 {
     const auto read = Args() << "separator" << " " << "read";

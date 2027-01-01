@@ -26,6 +26,7 @@ private slots:
     void unpinMultiple();
 
     void removePinnedThrows();
+    void removeUnpinnedFromSelection();
 
     void pinToRow();
 
