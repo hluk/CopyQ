@@ -9,7 +9,9 @@
 #include "common/sleeptimer.h"
 #include "common/version.h"
 
+#include <QFile>
 #include <QProcess>
+#include <QTemporaryDir>
 
 #include <algorithm>
 
@@ -587,6 +589,41 @@ void CoreTests::openAndSavePreferences()
     KEYS(configurationDialogId << "ALT+1");
     KEYS(configurationDialogId << "ENTER" << clipboardBrowserId);
     WAIT_ON_OUTPUT("config" << "check_clipboard", "true\n");
+}
+
+void CoreTests::preferencesShowCurrentTheme()
+{
+#ifdef Q_OS_MAC
+    SKIP("Can't focus configuration list on OS X");
+#endif
+
+    QTemporaryDir themeDir;
+    QVERIFY(themeDir.isValid());
+    const auto writeTheme = [&](const QString &fileName, const QByteArray &content) {
+        QFile file(themeDir.filePath(fileName));
+        return file.open(QIODevice::WriteOnly) && file.write(content) == content.size();
+    };
+    QVERIFY(writeTheme("test1.ini", "[General]\nbg=#123456\nshow_number=false\n"));
+    QVERIFY(writeTheme("test2.ini", "[General]\nbg=#654321\nfont=\"Sans,10,-1,5,50,0,0,0,0,0\"\n"));
+    QVERIFY(writeTheme("custom.txt", "[General]\nbg=#123457\nshow_number=false\n"));
+
+    m_test->setEnv("COPYQ_THEME_PREFIX", themeDir.path());
+    TEST( m_test->stopServer() );
+    TEST( m_test->startServer() );
+    RUN("show", "");
+
+    const auto expectTheme = [&](const QString &fileName, const QByteArray &themeName) {
+        RUN("loadTheme" << themeDir.filePath(fileName), "");
+        KEYS(clipboardBrowserId << "Ctrl+P" << configurationListId << ":Appearance");
+        WAIT_ON_OUTPUT(
+            "print(callPlugin('itemtests', 'widgetProperty', 'comboBoxThemes', 'visible'))", "true");
+        RUN("print(callPlugin('itemtests', 'widgetProperty', 'comboBoxThemes', 'currentText'))", themeName);
+        KEYS(configurationListId << "ENTER" << clipboardBrowserId);
+    };
+    expectTheme("test1.ini", "test1");
+    expectTheme("test2.ini", "test2");
+    // No theme is selected if the current one does not match any.
+    expectTheme("custom.txt", "");
 }
 
 void CoreTests::pasteFromMainWindow()

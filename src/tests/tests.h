@@ -221,6 +221,7 @@ private slots:
     void itemPreview();
 
     void openAndSavePreferences();
+    void preferencesShowCurrentTheme();
 
     void pasteFromMainWindow();
 

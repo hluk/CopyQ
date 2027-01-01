@@ -55,6 +55,7 @@ private:
     void onThemeModified(const QByteArray &bytes);
 
     void updateThemes();
+    void selectCurrentTheme();
     void addThemes(const QString &path);
     void updateStyle();
 

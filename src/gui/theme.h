@@ -36,6 +36,9 @@ public:
     /** Save theme to settings file. */
     void saveTheme(QSettings *settings) const;
 
+    /** Return true if all options have the same values as in @a other theme. */
+    bool hasSameValues(const Theme &other) const;
+
     /** Return value for theme option with given @a name. */
     QVariant value(const QString &name) const;
 

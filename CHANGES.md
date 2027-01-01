@@ -24,6 +24,9 @@
   is no longer moved to the beginning of the next field (the match expression)
   after saving the configuration (#3853).
 
+- The selected theme is shown in Appearance configuration tab after reopening
+  the preferences (#3301).
+
 # 17.0.0
 
 ## Added

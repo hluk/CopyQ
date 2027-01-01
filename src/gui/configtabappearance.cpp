@@ -263,6 +263,20 @@ void ConfigTabAppearance::updateThemes()
 
     for (const QString &path : themePaths())
         addThemes(path);
+
+    selectCurrentTheme();
+}
+
+void ConfigTabAppearance::selectCurrentTheme()
+{
+    for (int i = 1; i < ui->comboBoxThemes->count(); ++i) {
+        const QString fileName = findThemeFile(ui->comboBoxThemes->itemText(i) + ".ini");
+        const QSettings settings(fileName, QSettings::IniFormat);
+        if ( m_theme.hasSameValues(Theme(settings)) ) {
+            ui->comboBoxThemes->setCurrentIndex(i);
+            return;
+        }
+    }
 }
 
 void ConfigTabAppearance::addThemes(const QString &path)

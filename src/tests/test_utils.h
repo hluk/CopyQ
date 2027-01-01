@@ -34,6 +34,7 @@ constexpr auto commandDialogSaveButtonId =
     "focus::QPushButton'Save'<:QMessageBox'Command dialog has unsaved changes.'";
 constexpr auto commandDialogListId = "focus:listWidgetItems";
 constexpr auto configurationDialogId = "focus:ConfigurationManager";
+constexpr auto configurationListId = "focus:listWidgetItems<.*<ConfigurationManager";
 constexpr auto shortcutButtonId = "focus::QToolButton<CommandDialog";
 constexpr auto shortcutDialogId = "focus::QKeySequenceEdit<ShortcutDialog";
 constexpr auto actionDialogId = "focus:ActionDialog";

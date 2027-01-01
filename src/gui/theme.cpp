@@ -258,6 +258,17 @@ void Theme::saveTheme(QSettings *settings) const
         settings->setValue( key, value(key) );
 }
 
+bool Theme::hasSameValues(const Theme &other) const
+{
+    for (auto it = m_theme.constBegin(); it != m_theme.constEnd(); ++it) {
+        // Values from theme files are strings.
+        if ( it.value().value().toString() != other.value(it.key()).toString() )
+            return false;
+    }
+
+    return true;
+}
+
 QVariant Theme::value(const QString &name) const
 {
     return m_theme.value(name).value();
