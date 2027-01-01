@@ -10,6 +10,9 @@ class ClipboardDataGuardTests final : public QObject {
 public:
     explicit ClipboardDataGuardTests(const TestInterfacePtr &test = {}, QObject *parent = nullptr);
 private slots:
+    void cloneTextSkipsImageData();
+    void cloneOnlyRequestedImageFormats();
+    void clonePreservesSvgWithText();
     void badAllocData();
     void badAllocUrls();
     void badAllocText();
