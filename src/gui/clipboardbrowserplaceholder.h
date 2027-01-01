@@ -41,6 +41,9 @@ public:
 
     bool isDataLoaded() const;
 
+    /// Returns true if items cannot be loaded without asking for password.
+    bool isLocked() const;
+
     /// Create browser if it doesn't exist and even if it previously failed.
     ClipboardBrowser *createBrowserAgain();
 

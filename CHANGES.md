@@ -1,5 +1,10 @@
 # 18.0.0
 
+## Added
+
+- Adds option to search items in all tabs from the tray menu (#3100). Tabs
+  locked with a password are skipped.
+
 ## Fixed
 
 - Items in a tab with "Store items" disabled are no longer lost when tab

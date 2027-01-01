@@ -97,6 +97,10 @@ menu. To display the menu either right-click on tray icon, run command
 After selecting an item in tray menu and pressing enter (pressing a
 number key works as well), the item is copied to the clipboard.
 
+Typing text in the menu searches items in the tab shown in the menu. To search
+items in all tabs, enable option "Search in all tabs" in "Tray" configuration
+tab.
+
 .. seealso::
 
     :ref:`faq-show-app`

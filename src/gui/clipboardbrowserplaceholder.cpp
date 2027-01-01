@@ -177,6 +177,15 @@ bool ClipboardBrowserPlaceholder::isDataLoaded() const
     return m_browser != nullptr;
 }
 
+bool ClipboardBrowserPlaceholder::isLocked() const
+{
+    if (m_browser)
+        return false;
+
+    return (m_sharedData->tabsEncrypted && !m_sharedData->encryptionKey.isValid())
+        || shouldPromptForLockedTabPassword();
+}
+
 ClipboardBrowser *ClipboardBrowserPlaceholder::createBrowserAgain()
 {
     if (m_sharedData->tabsEncrypted && m_sharedData->passwordPrompt && !m_sharedData->encryptionKey.isValid()) {

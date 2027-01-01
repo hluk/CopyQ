@@ -228,6 +228,9 @@ private slots:
     void menu();
 
     void traySearch();
+    void traySearchAllTabs();
+    void traySearchAllTabsMove();
+    void traySearchAllTabsLocked();
     void trayPaste();
     void trayShowHideAction();
     void trayMenuToggleRapid();

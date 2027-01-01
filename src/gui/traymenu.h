@@ -26,7 +26,7 @@ public:
      *
      * Triggering this action emits clipboardItemActionTriggered() signal.
      */
-    QAction *addClipboardItemAction(const QVariantMap &data, bool showImages);
+    QAction *addClipboardItemAction(const QVariantMap &data, bool showImages, const QString &tabName = QString());
 
     void clearClipboardItems();
 
@@ -53,7 +53,7 @@ public:
 
 signals:
     /** Emitted if numbered action triggered. */
-    void clipboardItemActionTriggered(const QVariantMap &itemData, bool omitPaste);
+    void clipboardItemActionTriggered(const QVariantMap &itemData, const QString &tabName, bool omitPaste);
 
     void searchRequest(const QString &text);
 

@@ -86,6 +86,7 @@ struct MainWindowOptions {
     int trayItems = 5;
     bool nativeTrayMenu = false;
     bool trayImages = true;
+    bool traySearchAllTabs = false;
     bool trayMenuOpenOnLeftClick = false;
     int transparency = 0;
     int transparencyFocused = 0;
@@ -477,11 +478,14 @@ protected:
 private:
     ClipboardBrowserPlaceholder *getPlaceholderForMenu();
     ClipboardBrowserPlaceholder *getPlaceholderForTrayMenu();
+
+    /// Return tabs to search from tray menu, starting with the tab shown in the menu.
+    QList<ClipboardBrowserPlaceholder*> getPlaceholdersForTraySearch();
     void filterMenuItems(const QString &searchText);
     void filterTrayMenuItems(const QString &searchText);
     void trayActivated(int reason);
-    void onMenuActionTriggered(const QVariantMap &data, bool omitPaste);
-    void onTrayActionTriggered(const QVariantMap &data, bool omitPaste);
+    void onMenuActionTriggered(const QVariantMap &data, const QString &tabName, bool omitPaste);
+    void onTrayActionTriggered(const QVariantMap &data, const QString &tabName, bool omitPaste);
     void findNextOrPrevious();
     void tabChanged(int current, int previous);
     void saveTabPositions();
@@ -649,8 +653,8 @@ private:
 
     QAction *actionForMenuItem(Actions::Id id, QWidget *parent, Qt::ShortcutContext context);
 
-    void addMenuItems(TrayMenu *menu, ClipboardBrowserPlaceholder *placeholder, int maxItemCount, const QString &searchText);
-    void activateMenuItem(ClipboardBrowserPlaceholder *placeholder, const QVariantMap &data, bool omitPaste);
+    void addMenuItems(TrayMenu *menu, const QList<ClipboardBrowserPlaceholder*> &placeholders, int maxItemCount, const QString &searchText);
+    void activateMenuItem(const QString &tabName, const QVariantMap &data, bool omitPaste);
     bool toggleMenu(TrayMenu *menu, QPoint pos);
     bool toggleMenu(TrayMenu *menu);
 

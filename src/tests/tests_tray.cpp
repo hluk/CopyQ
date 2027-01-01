@@ -64,6 +64,89 @@ void CoreTests::traySearch()
     ACTIVATE_MENU_ITEM(trayMenuId, clipboardBrowserId, "B");
 }
 
+void CoreTests::traySearchAllTabs()
+{
+    RUN("config" << "tray_item_paste" << "false", "false\n");
+
+    const auto tab1 = testTab(1);
+    const auto tab2 = testTab(2);
+    RUN("tab" << tab1 << "add" << "MATCH1" << "OTHER1", "");
+    RUN("tab" << tab2 << "add" << "MATCH2" << "OTHER2", "");
+    RUN("setCurrentTab" << tab2, "");
+
+    RUN("config" << "tray_search_all_tabs" << "true", "true\n");
+
+    // Without search, only items from a single tab are shown.
+    KEYS(clipboardBrowserId);
+    RUN("menu", "");
+    ACTIVATE_MENU_ITEM(trayMenuId, clipboardBrowserId, "OTHER2");
+
+    // Items from the tab shown in the menu come first.
+    KEYS(clipboardBrowserId);
+    RUN("menu", "");
+    KEYS(trayMenuId << ":match");
+    ACTIVATE_MENU_ITEM(trayMenuId, clipboardBrowserId, "MATCH2");
+
+    KEYS(clipboardBrowserId);
+    RUN("menu", "");
+    KEYS(trayMenuId << ":match" << "DOWN");
+    ACTIVATE_MENU_ITEM(trayMenuId, clipboardBrowserId, "MATCH1");
+}
+
+void CoreTests::traySearchAllTabsMove()
+{
+    RUN("config" << "tray_item_paste" << "false", "false\n");
+    RUN("config" << "tray_search_all_tabs" << "true", "true\n");
+    RUN("config" << "move" << "true", "true\n");
+
+    const auto tab1 = testTab(1);
+    const auto tab2 = testTab(2);
+    RUN("tab" << tab1 << "add" << "MATCH" << "A", "");
+    RUN("tab" << tab2 << "add" << "C" << "B", "");
+    RUN("setCurrentTab" << tab2, "");
+
+    KEYS(clipboardBrowserId);
+    RUN("menu", "");
+    KEYS(trayMenuId << ":match");
+    ACTIVATE_MENU_ITEM(trayMenuId, clipboardBrowserId, "MATCH");
+    RUN("tab" << tab1 << "read" << "0" << "1", "MATCH\nA");
+    RUN("tab" << tab2 << "read" << "0" << "1", "B\nC");
+}
+
+void CoreTests::traySearchAllTabsLocked()
+{
+#ifdef WITH_QCA_ENCRYPTION
+    RUN("config" << "tray_item_paste" << "false", "false\n");
+    RUN("config" << "tray_search_all_tabs" << "true", "true\n");
+    RUN("config" << "encrypt_tabs" << "true", "true\n");
+
+    const auto tab1 = testTab(1);
+    const auto tab2 = testTab(2);
+    RUN("tab" << tab1 << "add" << "MATCH1", "");
+    RUN("tab" << tab2 << "add" << "MATCH2" << "OTHER2", "");
+    RUN("config" << "expire_encrypted_tab_seconds" << "2", "2\n");
+
+    TEST( m_test->stopServer() );
+    m_test->setEnv("COPYQ_PASSWORD", "");
+    TEST( m_test->startServer() );
+    RUN_MULTIPLE(
+        [&]{ RUN("show" << tab2, ""); },
+        [&]{ KEYS(passwordEntryCurrentId << ":TEST123" << "ENTER"); }
+    );
+    KEYS(clipboardBrowserId);
+    RUN("unload" << tab1, tab1 + "\n");
+    QTest::qWait(2500);
+
+    // Locked tabs are skipped without asking for password.
+    KEYS(clipboardBrowserId);
+    RUN("menu", "");
+    KEYS(trayMenuId << ":match");
+    ACTIVATE_MENU_ITEM(trayMenuId, clipboardBrowserId, "MATCH2");
+#else
+    SKIP("Encryption support not built-in");
+#endif
+}
+
 void CoreTests::trayPaste()
 {
     RUN("config" << "tray_tab_is_current" << "false", "false\n");

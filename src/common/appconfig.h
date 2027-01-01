@@ -310,6 +310,14 @@ struct tray_tab_is_current : Config<bool> {
     static Value defaultValue() { return true; }
 };
 
+struct tray_search_all_tabs : Config<bool> {
+    static QString name() { return QStringLiteral("tray_search_all_tabs"); }
+    static Value defaultValue() { return false; }
+    static const char *description() {
+        return "Search items in all tabs when typing in tray menu";
+    }
+};
+
 struct tray_images : Config<bool> {
     static QString name() { return QStringLiteral("tray_images"); }
     static Value defaultValue() { return true; }
