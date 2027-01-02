@@ -96,6 +96,9 @@ void MacClipboard::onChanged(int mode)
 
     m_prevChangeCount = newCount;
 
+    if ([pasteboard availableTypeFromArray:@[@"org.nspasteboard.TransientType"]])
+        return;
+
     emitConnectionChanged(ClipboardMode::Clipboard);
 }
 

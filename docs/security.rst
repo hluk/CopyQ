@@ -9,6 +9,10 @@ Data Storage
 
 By default, Any text or image in the clipboard is stored automatically in CopyQ.
 
+On macOS, CopyQ skips clipboard updates marked with
+``org.nspasteboard.TransientType``. The contents remain available for pasting
+until another application changes the clipboard.
+
 You can completely disable automatic clipboard storing or avoid storing content
 copied from windows with matching window titles.
 
